@@ -14,7 +14,18 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from exp1_platos_key import run_exp1
 from exp2_tandem_bench import run_exp2
 from exp3_l22_tandem import run_exp3
+from exp4_code_fim import run_exp4
+from exp5_llada_generalization import run_exp5
+from exp6_ablations_and_bon import audit_exp3_ar_failures, run_exp6
+from plot_levelup import generate_levelup_outputs
 from plot_tandem import generate_all
+from stats_utils import (
+    extract_code_middle,
+    mcnemar_test,
+    paired_bootstrap_ci,
+    split_humaneval_fim,
+    verify_humaneval_fim,
+)
 from tasks import (
     compute_vendi_score,
     generate_alignment_corpus,
@@ -129,6 +140,77 @@ class TestMockEndToEnd(unittest.TestCase):
             self.assertEqual(s3_res["arms"]["tandem_lpeak_hybrid"]["num_tasks"], 4)
             out = generate_all(tmp)
             self.assertIn("Exp 3B", out["markdown"])
+
+    def test_stats_and_humaneval_fim_verifier(self):
+        ci_single = paired_bootstrap_ci([1.0, 1.0, 0.0, 1.0], n_boot=500, seed=7)
+        self.assertAlmostEqual(ci_single["mean"], 0.75, places=4)
+        self.assertLessEqual(ci_single["ci_low"], ci_single["mean"])
+        self.assertGreaterEqual(ci_single["ci_high"], ci_single["mean"])
+
+        ci_diff = paired_bootstrap_ci([1.0, 1.0, 1.0, 0.0], [0.0, 0.0, 1.0, 0.0], n_boot=500, seed=7)
+        self.assertAlmostEqual(ci_diff["diff_mean"], 0.5, places=4)
+
+        # Known exact two-sided binomial p-value for n10=10, n01=0 -> 2 * (0.5^10) = 0.001953125
+        mc = mcnemar_test([True] * 10 + [False] * 2, [False] * 10 + [False] * 2)
+        self.assertEqual(mc["n10"], 10)
+        self.assertEqual(mc["n01"], 0)
+        self.assertAlmostEqual(mc["p_exact"], 2.0 * (0.5 ** 10), places=5)
+        self.assertTrue(mc["significant_05"])
+
+        # Leading indentation must survive extract_code_middle
+        extracted = extract_code_middle("```python\n\n    x = 1\n    y = 2\n\n```")
+        self.assertTrue(extracted.startswith("    x = 1\n"))
+
+        sp = split_humaneval_fim(
+            "def add_evens(xs: list) -> int:\n",
+            "    tot = 0\n    for v in xs:\n        if v % 2 == 0:\n            tot += v\n    return tot\n",
+        )
+        self.assertIsNotNone(sp)
+        test_code = "def check(candidate):\n    assert candidate([1, 2, 4]) == 6\n"
+        ok = verify_humaneval_fim(sp["prefix"], sp["middle_gt"], sp["suffix"], test_code, "add_evens")
+        self.assertTrue(ok["valid"])
+        self.assertTrue(ok["syntax_ok"])
+
+        bad_assert = verify_humaneval_fim(sp["prefix"], "        pass\n", sp["suffix"], test_code, "add_evens")
+        self.assertFalse(bad_assert["valid"])
+        self.assertTrue(bad_assert["syntax_ok"])
+
+        bad_syntax = verify_humaneval_fim(sp["prefix"], "    if True\n", sp["suffix"], test_code, "add_evens")
+        self.assertFalse(bad_syntax["valid"])
+        self.assertFalse(bad_syntax["syntax_ok"])
+
+        timed_out = verify_humaneval_fim(sp["prefix"], "        while True:\n            pass\n", sp["suffix"], test_code, "add_evens", timeout_sec=0.3)
+        self.assertFalse(timed_out["valid"])
+        self.assertEqual(timed_out["error"], "TimeoutExpired")
+
+    def test_levelup_exp4_exp5_exp6_mock_and_resume(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            s6 = run_exp6(out_dir=tmp, n_tasks=4, k=4, n_bon=8, steps=12, mock=True)
+            self.assertEqual(s6["num_tasks"], 4)
+            self.assertEqual(len(s6["arms"]), 7)
+            self.assertIn("frontier_poe_b050_vs_qwen_ar_clamped_bon", s6["paired_comparisons"])
+            s6_res = run_exp6(out_dir=tmp, n_tasks=4, k=4, n_bon=8, steps=12, mock=True)
+            self.assertEqual(s6_res["arms"]["frontier_poe_b050"]["num_tasks"], 4)
+
+            s4 = run_exp4(out_dir=tmp, n_tasks=4, k=4, steps=12, mock=True)
+            self.assertEqual(s4["num_tasks"], 4)
+            self.assertEqual(len(s4["arms"]), 6)
+            self.assertGreater(s4["arms"]["tandem_frontier_poe"]["pass_at_k"], 0.0)
+            s4_res = run_exp4(out_dir=tmp, n_tasks=4, k=4, steps=12, mock=True)
+            self.assertEqual(s4_res["arms"]["tandem_frontier_poe"]["num_tasks"], 4)
+
+            s5 = run_exp5(out_dir=tmp, n_corpus=16, n_swaps=4, n_tasks=4, k=4, steps=12, mock=True)
+            self.assertEqual(s5["num_tasks"], 4)
+            self.assertEqual(len(s5["part5a"]["layer_alignment"]), 32)
+            self.assertEqual(len(s5["arms"]), 4)
+            s5_res = run_exp5(out_dir=tmp, n_corpus=16, n_swaps=4, n_tasks=4, k=4, steps=12, mock=True)
+            self.assertEqual(s5_res["arms"]["llada_frontier_poe"]["num_tasks"], 4)
+
+            rep = generate_levelup_outputs(tmp)
+            self.assertTrue(os.path.exists(rep["markdown_path"]))
+            self.assertIn("Experiment 6", rep["markdown"])
+            self.assertIn("Experiment 4", rep["markdown"])
+            self.assertIn("Experiment 5", rep["markdown"])
 
 
 if __name__ == "__main__":

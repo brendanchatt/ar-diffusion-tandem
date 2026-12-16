@@ -9,7 +9,7 @@ See **[PAPER_DRAFT.md](PAPER_DRAFT.md)** for the full technical write-up, tables
 - [`bet1_ar_guided_dlm/`](bet1_ar_guided_dlm/) — Early negative result: AR-surprisal token remasking on `Dream-7B` (`countdown` and `infill`).
 - [`bet2_visual_director_dreamer/`](bet2_visual_director_dreamer/) — Early negative result: late-trajectory localized rewinding on `SDXL` driven by `Qwen2.5-VL-7B`.
 - [`legibility_plasticity/`](legibility_plasticity/) — **Experiment A & B:** Cross-modal Legibility–Plasticity phase diagrams (`SDXL` vs. `Dream-7B`), 4-step Telescoping recovery, and pre-bifurcation routed steering (`t_int = 0.85`).
-- [`tandem_ar_dlm/`](tandem_ar_dlm/) — **Experiments 1–3:** Layerwise alignment (`raw_cka` norm-spike masking vs. `unit_cka`), deep zero-rotation causal key-swap (`L22` peak = `31.58%`), and causal-frontier Product-of-Experts (`tandem_frontier_poe`: `0.6875 Pass@1`, `0.8000 Pass@k`, `2.16×` valid diversity over best standalone baseline).
+- [`tandem_ar_dlm/`](tandem_ar_dlm/) — **Experiments 1–3 (completed):** Layerwise alignment (`raw_cka` norm-spike masking vs. `unit_cka`), deep zero-rotation causal key-swap (`L22` peak = `31.58%`), and causal-frontier Product-of-Experts (`tandem_frontier_poe`: `0.6875 Pass@1`, `0.8000 Pass@k`, `2.16×` valid diversity over best standalone baseline). Next-phase scripts (`stats_utils.py`, `exp4_code_fim.py`, `exp5_llada_generalization.py`, `exp6_ablations_and_bon.py`, `plot_levelup.py`) are scaffolded and unit-tested locally with `--mock` (pending GPU runs).
 
 ## Headline Results
 
