@@ -83,17 +83,17 @@ Put plainly: we have documented **where naive hybrids break, a weird Layer 22 in
 
 ---
 
-## 5. Next Steps: Pushing Deeper Into Cross-Paradigm Latent Transfer
+## 5. Next Steps: Harnessing Diffusion Where AR Actually Hits a Wall
 
-Stepping back with the full literature in view, the highest-ceiling direction here isn't another token-logit mixing heuristic on single-hole infilling (where AR models with FIM/CoT are already strong and PoE-Bridge/FlashDLM are crowded). It is following the **Layer 22 discovery** where logit coupling cannot even go — across **non-warm-started models and mismatched tokenizers**.
+Looking back honestly at the path so far, it is easy to fall into a trap: spending all your energy **making a weaker 7B diffusion model less bad** on general language or trivia where mature autoregressive models already dominate.
 
-We have built and locally unit-tested ([`exp_latent_transfer.py`](tandem_ar_dlm/exp_latent_transfer.py), alongside archived code-infilling and BoN scripts in [`tandem_ar_dlm/`](tandem_ar_dlm/)) a three-part follow-up suite ready to run next:
+If the real goal is using diffusion's genuine strengths to *outperform* strong AR models, the next experiments need to flip the setup — stopping on AR's home turf and testing where left-to-right decoding hits structural limits even with Chain-of-Thought and Best-of-N:
 
-1. **Solve the `31.6%` vs. `0%` Procrustes Puzzle (Test 2A, `Qwen2.5-7B → Dream-7B`, 5-fold CV on 40 probes):** Test whether fitting **contrastive Procrustes** or **low-rank ridge** maps on centered factual difference vectors (stripping out generic prose syntax variance) unlocks far higher causal transfer than both `corpus_procrustes` (`0%`) and `identity` (`31.6%`).
-2. **Test Non-Warm-Started & Cross-Tokenizer Generalization (Test 2B, `→ LLaDA-8B-Instruct`):** Run the exact same suite on from-scratch `LLaDA-8B` paired with both same-tokenizer **`Llama-3-8B`** and cross-tokenizer, cross-dimension **`Qwen2.5-7B`** (`3584D → 4096D`, where logit PoE is mathematically impossible). This tells us decisively whether functional linear transfer survives across independent weights and vocabularies or is strictly a warm-start echo.
-3. **Move Beyond Trivia to 1-Shot Behavioral Steering Transfer (Test 2C):** Extract standard contrastive steering vectors purely inside the AR model (conciseness and sentiment tone), project them through the map into the diffusion model's readout depth, and measure zero-AR-overhead steering on held-out prompts.
+1. **Global constraint satisfaction & goal-conditioned planning:** Tightly coupled problems — planning from a fixed start state through coupled invariants to a fixed goal state, logic/combinatorial grids, or multi-hole coupled constraints — where committing blindly to token #1 forces irreversible mistakes before token #20 is visible, and parallel bidirectional updates act as genuine global belief propagation.
+2. **Diffusion as an anti-mode-collapse explorer (`Pass@k` scaling):** RLHF-tuned AR models frequently collapse onto one dominant strategy and fail the *same way* across `N` samples. Testing **Diffusion-Seeded Diverse Plans + AR Execution** against **compute-matched AR CoT Best-of-N** directly asks whether diffusion's multimodal exploration lets a solver try genuinely distinct hypotheses rather than repeating one rut.
+3. **Lightweight mechanistic cross-check already staged ([`exp_latent_transfer.py`](tandem_ar_dlm/exp_latent_transfer.py)):** Alongside those capability-first directions (and the archived code-infilling / BoN scripts in [`tandem_ar_dlm/`](tandem_ar_dlm/)), we also have a fast Layer 22 cross-tokenizer test ready (`Qwen2.5-7B → Dream-7B` vs. `LLaDA-8B` + `Llama-3-8B`) to settle cheaply whether the brain-to-brain transfer quirk extends beyond warm-started weights or is strictly a warm-start echo.
 
-Whether those runs unlock cross-tokenizer behavioral transfer or sharply delineate the boundary of warm-start weight sharing, they test the real underlying hypothesis cleanly without chasing narrow decoding tweaks.
+The compass going forward is straightforward: stop trying to prop diffusion up at prose trivia, and test it strictly on global planning and `Pass@k` exploration where linear AR models genuinely struggle.
 
 ---
 

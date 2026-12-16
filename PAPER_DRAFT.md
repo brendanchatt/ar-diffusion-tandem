@@ -183,8 +183,7 @@ Representative factual bridge (`exp3_f_02`, anchors *"Along the harbor desk,"* �
 ## 5. Related Work Positioning & Next Steps for Main-Track Submission
 
 - **Differentiation:** Unlike *Planned Diffusion* (Israel et al., 2025), *Block Diffusion*, and *CaDDi*—which train single hybrid models primarily to accelerate generation—we couple two distinct frozen models training-free specifically to maximize **Constraint Validity × Valid Diversity** and ground the causal-frontier gate in **Experiment A**'s measured legibility collapse (`0.000`). Unlike *Where, When, and How to Steer Diffusion Language Models* (Petruzzi et al., Dec 2026), which extracts steering vectors inside the DLM itself, **Experiments 1 & 3A** test cross-paradigm AR → DLM residual transfer functionally.
-- **Limitations & Main-Track Hardening Plan:**
-  1. Evaluate on standard **Fill-in-the-Middle code infilling (`HumanEval-Infill`)** and/or **CommonGen** (`n = 100–200`) to eliminate synthetic-benchmark bias.
-  2. Add **FLOP/wall-time matched Best-of-N** baselines for both `Qwen2.5-7B` and `Dream-7B`.
-  3. Replicate on a **non-warm-started** AR/DLM pair (`Llama-3-8B-Instruct` ↔ `LLaDA-8B-Instruct`) to test whether `Procrustes` overtakes `Identity` when weights are independent.
-  4. Report `β` sensitivity and `frontier-only` vs. `all-token` PoE ablations with bootstrap confidence intervals.
+- **Limitations & Next-Stage Focus:**
+  1. **Harness Diffusion's Structural Advantages Over Strong AR (+ CoT / Best-of-N):** Move beyond prose trivia and 1-hole infilling onto **global constraint-satisfaction / goal-conditioned planning** (where left-to-right commitment creates irreversible errors) and **anti-mode-collapse `Pass@k` exploration** (diffusion-seeded diverse global skeletons sharpened/verified by AR, tested directly against compute-matched AR CoT Best-of-N).
+  2. **Prefix-Clamped Compute-Matched Baselines & Code Evaluation:** Add prefix-clamped Best-of-N (`N=12 → top k=4`) and `β` / frontier-vs-all-positions ablations (`exp6_ablations_and_bon.py`) alongside `HumanEval` FIM (`exp4_code_fim.py`) with paired bootstrap CIs and McNemar tests.
+  3. **Non-Warm-Started Cross-Family & Cross-Tokenizer Generalization:** Replicate on from-scratch `LLaDA-8B-Instruct` paired with `Meta-Llama-3-8B-Instruct` (`exp5_llada_generalization.py`) and test contrastive/low-rank subspace vs. `Identity` causal transfer across mismatched tokenizers (`Qwen2.5-7B → LLaDA-8B` in `exp_latent_transfer.py`).

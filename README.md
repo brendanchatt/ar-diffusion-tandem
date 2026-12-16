@@ -21,6 +21,13 @@ See **[ARTICLE.md](ARTICLE.md)** for a candid narrative overview and research di
   - `tandem_lpeak_identity` (`L22`): `0.5375` `Pass@1`, `0.5750` `Pass@k`
   - `tandem_frontier_poe`: **`0.6875` `Pass@1`, `0.8000` `Pass@k`, `0.8960` `Vendi(Valid)`**
 
+## Research Focus & Next Direction
+
+Rather than merely patching a weaker text diffusion model on tasks where mature AR models dominate, the primary focus going forward is harnessing diffusion's genuine structural advantages to **outperform strong AR (+ CoT / Best-of-N) baselines**:
+1. **Global constraint satisfaction & goal-conditioned planning** — tightly coupled invariants and fixed-endpoint plans where left-to-right AR faces early commitment traps.
+2. **Anti-mode-collapse exploration (`Pass@k` scaling)** — using diffusion's multimodal basin coverage to propose genuinely diverse global skeletons paired with crisp AR execution/verification, directly benchmarked against compute-matched AR Best-of-N.
+3. **Mechanistic validation (ready locally in `exp_latent_transfer.py`)** — a fast check on Layer 22 contrastive/cross-tokenizer representation transfer across `Qwen2.5-7B → Dream-7B`, `Llama-3-8B → LLaDA-8B`, and `Qwen2.5-7B → LLaDA-8B`.
+
 ## Running Local CPU Unit Tests
 
 All experiment suites run deterministically on CPU with `--mock` simulation and zero external GPU dependencies:
