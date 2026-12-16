@@ -2,7 +2,7 @@
 
 Empirical investigation of how and when a linear, results-focused autoregressive (AR) model can guide an exploratory diffusion model—spanning discrete masked diffusion (`Dream-7B` + `Qwen2.5-7B`) and continuous latent diffusion (`SDXL` + `Qwen2.5-VL-7B`).
 
-See **[PAPER_DRAFT.md](PAPER_DRAFT.md)** for the full write-up, tables, figures, and quantitative results.
+See **[PAPER_DRAFT.md](PAPER_DRAFT.md)** for the full technical write-up, tables, figures, and quantitative results, or **[EXPLAINER.md](EXPLAINER.md)** for a companion overview tailored to technical non-ML readers.
 
 ## Repository Structure
 
