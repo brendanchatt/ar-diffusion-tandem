@@ -17,6 +17,14 @@ from exp3_l22_tandem import run_exp3
 from exp4_code_fim import run_exp4
 from exp5_llada_generalization import run_exp5
 from exp6_ablations_and_bon import audit_exp3_ar_failures, run_exp6
+from exp_latent_transfer import (
+    generate_factual_probes_40,
+    generate_steering_tasks,
+    make_cv_folds,
+    resolve_depth_layers,
+    run_latent_transfer,
+    score_steering_text,
+)
 from plot_levelup import generate_levelup_outputs
 from plot_tandem import generate_all
 from stats_utils import (
@@ -211,6 +219,53 @@ class TestMockEndToEnd(unittest.TestCase):
             self.assertIn("Experiment 6", rep["markdown"])
             self.assertIn("Experiment 4", rep["markdown"])
             self.assertIn("Experiment 5", rep["markdown"])
+
+    def test_option2_latent_transfer_datasets_and_mock(self):
+        probes40 = generate_factual_probes_40()
+        self.assertEqual(len(probes40), 40)
+        self.assertEqual(len({p["id"] for p in probes40}), 40)
+        self.assertEqual(len({(p["dst_prompt"], p["src_prompt"]) for p in probes40}), 40)
+
+        folds = make_cv_folds(probes40, n_folds=5, seed=42)
+        self.assertEqual(len(folds), 5)
+        seen_test = set()
+        for fobj in folds:
+            tr_ids = {p["id"] for p in fobj["train"]}
+            te_ids = {p["id"] for p in fobj["test"]}
+            self.assertEqual(len(tr_ids & te_ids), 0)
+            self.assertEqual(len(te_ids), 8)
+            seen_test |= te_ids
+        self.assertEqual(len(seen_test), 40)
+
+        st = generate_steering_tasks()
+        self.assertIn("concise_vs_elaborate", st)
+        self.assertIn("positive_vs_negative_tone", st)
+        self.assertEqual(len(st["concise_vs_elaborate"]["train_pairs"]), 16)
+        self.assertEqual(len(st["concise_vs_elaborate"]["eval_prompts"]), 12)
+        self.assertGreater(
+            score_steering_text("concise_vs_elaborate", "A quiet harbor."),
+            score_steering_text("concise_vs_elaborate", "A very long sprawling description of a quiet coastal harbor at dusk."),
+        )
+        self.assertGreater(
+            score_steering_text("positive_vs_negative_tone", "A warm cheerful golden morning brought bright joy."),
+            score_steering_text("positive_vs_negative_tone", "A cold bleak shadow brought grim sorrow and dread."),
+        )
+
+        # 0.815 depth maps to exact L22 on 28-layer Qwen/Dream and L25 on 32-layer Llama-3/LLaDA
+        self.assertEqual(resolve_depth_layers(28, [0.815])[0][1], 22)
+        self.assertEqual(resolve_depth_layers(32, [0.815])[0][1], 25)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            s_opt2 = run_latent_transfer(out_dir=tmp, mock=True)
+            self.assertEqual(len(s_opt2["pairs"]), 3)
+            self.assertTrue(s_opt2["pairs"]["qwen_to_dream"]["same_dim"])
+            self.assertFalse(s_opt2["pairs"]["qwen_to_llada"]["same_tokenizer"])
+            self.assertFalse(s_opt2["pairs"]["qwen_to_llada"]["same_dim"])
+            self.assertNotIn("identity", [r["map_type"] for r in s_opt2["pairs"]["qwen_to_llada"]["cv_results"]])
+            self.assertTrue(os.path.exists(os.path.join(tmp, "latent_transfer_report.md")))
+            # Resume idempotency check
+            s_res = run_latent_transfer(out_dir=tmp, mock=True)
+            self.assertEqual(len(s_res["pairs"]), 3)
 
 
 if __name__ == "__main__":
