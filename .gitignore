@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.DS_Store
+*.pt
+*.pth
+*.bin
+*.safetensors
+.venv/
+venv/
+.env
+*.log
+*.pem
+*ed25519*

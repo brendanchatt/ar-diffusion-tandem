@@ -1,0 +1,190 @@
+# When Can an Autoregressive Model Steer a Diffusion Model? Legibility–Plasticity Phase Transitions, Cross-Paradigm Basis Survival, and Causal-Frontier Coupling
+
+## Abstract
+
+Pairing an autoregressive (AR) language model's linear, constraint-focused computation with a diffusion model's exploratory diversity is an appealing inference-time design, yet naive mid-trajectory interventions routinely fail. Across a progressive series of empirical falsifications and controlled mechanistic experiments spanning discrete text diffusion (`Dream-7B` + `Qwen2.5-7B-Instruct`) and continuous image diffusion (`SDXL` + `Qwen2.5-VL-7B-Instruct`), we isolate *why* naive coupling breaks down and demonstrate a training-free mechanism that beats both standalone models.
+
+1. **The Cross-Modal Legibility–Plasticity Paradox (`legibility_plasticity/`):** Measuring AR draft legibility alongside counterfactual plasticity across noise fractions `t ∈ [0.95, 0.20]` reveals opposite bottlenecks across modalities. In continuous `SDXL`, global layout locks almost immediately (topological CLIP cosine similarity reaches `0.9965` already at `t = 0.90`, and studio color-swap plasticity drops `1.000 → 0.500 → 0.125` across `t = 0.95 → 0.90 → 0.80`), while 1-step Tweedie legibility has `kappa = 0.000` until `t <= 0.30`; a 4-step DDIM Telescope restores compositional legibility to `1.000` (`kappa = 1.000`) at `t >= 0.80`, yet VLM-guided rewinding still hits SDXL's counting ceiling (`0/8`) and judge noise (`Best-of-6` `Pass@k = 0.4400` vs. `SDXL Base` `0.4800`). In discrete `Dream-7B`, by contrast, parallel 1-step argmax legibility remains `0.000` at *every* noise level `t ∈ [0.95, 0.20]`, while topological narrative plasticity stays high through `t = 0.60` (`0.750`) before collapsing at `t_topo = 0.40` (`0.417 → 0.000`) and surface plasticity holds until `t_surf = 0.20` (`0.667 → 0.167`).
+2. **Norm-Spike Masking & Zero-Rotation Basis Survival (`tandem_ar_dlm/` Exp 1 & 3A):** `Dream-7B` develops residual-stream magnitude spikes up to `3,600` (vs. `56.5–141.0` in `Qwen2.5-7B`), driving raw centered linear CKA down to `0.050–0.096` from Layer 4 onward even though unit-sphere CKA remains `0.79–0.97` (`Unit-Sphere Procrustes cos = 0.92–0.98` clean, `0.76–0.92` under 40% masking). On causal factual key-swap probes (`n = 20`), deep zero-rotation (`identity`, `R = I`) norm-preserving residual injection peaks sharply at **Layer 22 (`31.58%` conditional flip rate, 6/19 pairs, `100%` coherence)** and Layer 23 (`26.32%`), whereas both `random_ortho` controls and generic corpus-fitted Procrustes rotations score `0.0%` flips—showing `Dream-7B` preserves `Qwen2.5-7B`'s native factual coordinate axes at its readout circuit.
+3. **Causal-Frontier Tandem Synergy (`tandem_ar_dlm/` Exp 3B):** Guided directly by these two findings, coupling `Qwen2.5-7B` and `Dream-7B` strictly at the contiguous unmasked **causal frontier** on reasoning-anchored bridges (`n = 40`, `k = 4`) breaks the tradeoff. Standalone `Qwen2.5-7B` achieves strong reasoning (`0.8313–0.8375`) but drops verbatim backward anchors (`0.5938–0.6562`), yielding `Pass@1 = 0.4000–0.4313` (`Pass@k = 0.4750–0.5500`). Standalone `Dream-7B` holds anchors (`1.0000`) and length (`1.0000`) but fails multi-hop factual reasoning (`0.0500` factual `Pass@1`, `0.5000` overall `Pass@1`). Both true tandem mechanisms beat *every* standalone baseline: `L22` zero-rotation residual injection (`tandem_lpeak_identity`) lifts overall performance to `0.5375 Pass@1 / 0.5750 Pass@k`, and **`tandem_frontier_poe` achieves `0.6875 Pass@1`, `0.8000 Pass@k`, `0.8960 Vendi(Valid)`, and `0.7168 Valid × Diversity`** (`+18.8` pts `Pass@1`, `+25.0` pts `Pass@k`, and `2.16×` higher valid diversity over the strongest standalone baseline).
+
+---
+
+## 1. Motivation & Early Falsifications
+
+A recurring intuition for hybrid decoding is to let an exploratory diffusion model propose diverse candidate trajectories while an autoregressive (AR) model enforces linear correctness mid-stream. We first stress-tested naive versions of this loop across text and vision (`n = 30` prompts per study, zero circularity in evaluators).
+
+### 1.1 Bet 1: Token-Level AR-Surprisal Remasking in Discrete Diffusion
+Directory: [`bet1_ar_guided_dlm/`](bet1_ar_guided_dlm/) | Summary: [`bet1_ar_guided_dlm/results/falsification/summary.json`](bet1_ar_guided_dlm/results/falsification/summary.json)
+
+On `Dream-v0-Instruct-7B` (`steps = 112`, `k = 8`) paired with `Qwen2.5-7B-Instruct` on `countdown` (exact arithmetic expression search) and `infill` (constrained text infilling):
+
+| Method | Countdown `Pass@1` | Countdown `Pass@k` | Countdown `Vendi(Valid)` | Infill `Pass@1` | Infill `Pass@k` | Infill `Vendi(Valid)` |
+|---|---:|---:|---:|---:|---:|---:|
+| `ar_t02` (`Qwen` AR, `T=0.2`) | **0.2000** | **0.5667** | **0.6960** | **0.8000** | 0.9333 | 1.1431 |
+| `ar_t10` (`Qwen` AR, `T=1.0`) | 0.1333 | 0.5000 | 0.6265 | **0.8000** | **1.0000** | 1.4187 |
+| `dlm_t08` (`Dream`, `T=0.8`) | 0.0000 | 0.1667 | 0.1667 | 0.5333 | 0.9000 | 1.1826 |
+| `poe_static` | 0.0333 | 0.3000 | 0.3324 | 0.7000 | **1.0000** | **1.5607** |
+| `ar_guided_dlm` (surprisal remask) | 0.0000 | 0.1333 | 0.1602 | 0.3667 | 0.7333 | 0.8835 |
+
+Token-level AR-surprisal remasking (`mean_remask_frac = 0.1529` on countdown, `0.0906` on infill) actively *degraded* `Dream-7B` on both benchmarks: querying a left-to-right causal AR judge across partially masked spans produced spurious high-surprisal flags on valid math and punctuation, forcing destructive remasking loops. Notably, `poe_static` on `infill` hinted at `Vendi(Valid) = 1.5607`, motivating a closer look at *where* AR distributions are actually meaningful.
+
+### 1.2 Bet 2: Post-Bifurcation Visual Rewinding on SDXL
+Directory: [`bet2_visual_director_dreamer/`](bet2_visual_director_dreamer/) | Summary: [`bet2_visual_director_dreamer/results/falsification/summary.json`](bet2_visual_director_dreamer/results/falsification/summary.json)
+
+On `SDXL Base` (`steps = 30`, `1024×1024`, `k = 4`) steered mid-trajectory by `Qwen2.5-VL-7B-Instruct` and judged independently by `OWLv2 + CLIP` (`n = 30` spatial-binding and counting prompts):
+
+| Method | `Pass@1` | `Pass@k` | PredScore | `Vendi(Valid)` | Preservation | Intervention Rate |
+|---|---:|---:|---:|---:|---:|---:|
+| `sdxl_cfg5` | 0.1333 | 0.2333 | 0.5533 | 0.2621 | 1.0000 | 0.0000 |
+| `sdxl_cfg9` | 0.1000 | 0.3000 | 0.5637 | 0.3300 | 0.9347 | 0.0000 |
+| `best_of_n` (VLM-ranked) | **0.2333** | **0.3667** | **0.6225** | **0.4163** | 1.0000 | 0.0000 |
+| `ppad_global` | 0.1333 | 0.2333 | 0.5467 | 0.2550 | 0.9619 | 0.6667 |
+| `localized_director` | 0.1667 | 0.2333 | 0.5571 | 0.2561 | **0.9770** | 0.6667 |
+
+Localized latent rewinding cleanly edited surface colors (`Pres = 0.9770`), yet failed to fix missing objects or spatial relations (`Pass@k = 0.2333`, tied with unsteered `sdxl_cfg5` and well behind `best_of_n` `0.3667`).
+
+---
+
+## 2. The Cross-Modal Legibility–Plasticity Paradox (`legibility_plasticity/`)
+
+To diagnose both failures symmetrically, **Experiment A** sweeps remaining noise fraction `t ∈ {0.95, 0.90, 0.80, 0.70, 0.60, 0.50, 0.40, 0.30, 0.20}` on both modalities, measuring:
+- **AR Legibility(`t`)**: Accuracy (and Cohen's $\kappa$) of a frozen AR/VLM judge predicting final constraint satisfaction from either a **1-step draft** (Tweedie $\hat{x}_0$ in SDXL; parallel argmax in Dream-7B) or a **4-step Telescope** coarse rollout.
+- **Surface vs. Topological Plasticity(`t`)**: Counterfactual branch success rate when switching from the base prompt at `z(t)` / `x(t)` to a surface-attribute edit (color/modifier swap) vs. a topological edit (object/entity order swap).
+
+![Cross-Modal Legibility-Plasticity Phase Diagrams](legibility_plasticity/results/phase_diagram_cross_modal.png)
+
+### 2.1 Discrete (`Dream-7B` + `Qwen2.5-7B-Instruct`, `n = 12`, `steps = 64`)
+Source: [`legibility_plasticity/results/exp_a_discrete_summary.json`](legibility_plasticity/results/exp_a_discrete_summary.json)
+
+| `t` | GT Valid | `1-Step` Legibility | `4-Step Telescope` | Surface Plasticity | Topo Plasticity |
+|---:|---:|---:|---:|---:|---:|
+| 0.95 | 1.000 | 0.000 | 0.000 | 1.000 | 0.833 |
+| 0.90 | 1.000 | 0.000 | 0.000 | 1.000 | 0.833 |
+| 0.80 | 1.000 | 0.000 | 0.000 | 1.000 | 0.833 |
+| 0.70 | 1.000 | 0.000 | 0.000 | 1.000 | 0.833 |
+| 0.60 | 1.000 | 0.000 | 0.000 | 1.000 | 0.750 |
+| 0.50 | 1.000 | 0.000 | 0.083 | 0.917 | 0.500 |
+| 0.40 | 1.000 | 0.000 | 0.083 | 0.917 | **0.417 (`t_topo`)** |
+| 0.30 | 1.000 | 0.000 | **0.583** | 0.667 | 0.000 |
+| 0.20 | 1.000 | 0.000 | **0.750** | **0.167 (`t_surf`)** | 0.000 |
+
+### 2.2 Continuous (`SDXL` + `Qwen2.5-VL-7B`, Compositional `n = 12` & Clean Studio `n = 8`)
+Sources: [`legibility_plasticity/results/exp_a_continuous_comp_summary.json`](legibility_plasticity/results/exp_a_continuous_comp_summary.json), [`legibility_plasticity/results/exp_a_continuous_summary.json`](legibility_plasticity/results/exp_a_continuous_summary.json)
+
+| `t` | Comp `1-Step` (`kappa`) | Comp `4-Step Tele` (`kappa`) | Clean Surface Plast. | Clean Topo Plast. (`Base` = `0.125`) | Clean CLIP Pres (Surf / Topo) |
+|---:|---:|---:|---:|---:|---:|
+| 0.95 | 0.917 (`0.000`) | **1.000 (`1.000`)** | **1.000** | 0.750 | 0.9170 / 0.9752 |
+| 0.90 | 0.917 (`0.000`) | **1.000 (`1.000`)** | **0.500** | 0.625 | 0.9580 / 0.9965 |
+| 0.80 | 0.917 (`0.000`) | **1.000 (`1.000`)** | **0.125 (`t_surf`)** | 0.625 | 0.9853 / 0.9988 |
+| 0.70 | 0.917 (`0.000`) | 0.833 (`0.429`) | 0.125 | 0.625 | 0.9933 / 0.9992 |
+| 0.60 | 0.917 (`0.000`) | 0.917 (`0.625`) | 0.125 | 0.625 | 0.9943 / 0.9997 |
+| 0.50 | 0.917 (`0.000`) | 0.917 (`0.625`) | 0.125 | 0.625 | 0.9980 / 0.9998 |
+| 0.30 | 0.917 (`0.625`) | 0.833 (`-0.091`) | 0.125 | 0.625 | 0.9991 / 0.9999 |
+
+Continuous diffusion locks global topology within the first ~3 DDIM steps (`0.9965` CLIP preservation by `t = 0.90`, `t_surf = 0.80`), while 4-step telescoping restores visual legibility as early as `t = 0.95`.
+
+### 2.3 Experiment B: Pre-Bifurcation Telescoped Steering on SDXL (`n = 25`, `k = 4`, `t_int = 0.85`)
+Source: [`legibility_plasticity/results/exp_b_summary.json`](legibility_plasticity/results/exp_b_summary.json)
+
+![Experiment B Pareto Frontier](legibility_plasticity/results/exp_b_pareto.png)
+
+| Arm | Mean NFE / Prompt | `Pass@1` (Mean) | `Pass@1` (VLM Top) | `Pass@k` | `Vendi(Valid)` | Spatial `Pass@k` (`n=17`) | Counting `Pass@k` (`n=8`) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `sdxl_base` | 120.0 | **0.1700** | **0.3600** | **0.4800** | **0.5322** | **0.7059** | 0.0000 |
+| `post_bifurcation_patch` (`t=0.60`) | 135.64 | 0.1600 | **0.3600** | 0.4400 | 0.4928 | 0.6471 | 0.0000 |
+| `best_of_n_matched` (`N=6`) | 180.00 | **0.1700** | **0.3600** | 0.4400 | 0.4985 | 0.6471 | 0.0000 |
+| `telescoped_routed_director` (`t=0.85`) | 177.92 | 0.1600 | 0.2800 | **0.4800** | 0.5159 | **0.7059** | 0.0000 |
+
+Moving intervention pre-bifurcation (`t_int = 0.85`, with early basin rejection) beat both `post_bifurcation_patch` and compute-matched `best_of_n_matched` (`0.4800` vs. `0.4400` `Pass@k`), yet only tied `sdxl_base` (`0.4800` at `120.0` NFE): `Qwen2.5-VL-7B` spatial ranking noise dragged `best_of_n_matched` below unranked `sdxl_base`, and `SDXL` had `0/8` base support on exact counting.
+
+---
+
+## 3. Cross-Paradigm Representation Geometry & Deep Basis Survival (`tandem_ar_dlm/`)
+
+Given `Dream-7B`'s warm-start lineage from `Qwen2.5-7B` and its wide `t >= 0.40` topological plasticity window, we tested direct latent-space and logit-space AR → DLM coupling without prompt passing.
+
+### 3.1 Layerwise Alignment & Residual Norm Spikes (`n = 200` sequences)
+Source: [`tandem_ar_dlm/results/exp1_platos_key_summary.json`](tandem_ar_dlm/results/exp1_platos_key_summary.json)
+
+![28-Layer Alignment and Causal Key-Swap](tandem_ar_dlm/results/platos_key_alignment_and_flip.png)
+
+| Layer | `raw_cos` (`t=0`) | Unit Procrustes Cos (`t=0`) | Unit Procrustes Cos (`t=0.4`) | `raw_cka` (`t=0`) | `unit_cka` (`t=0`) | Max Abs (`Qwen` / `Dream`) |
+|---:|---:|---:|---:|---:|---:|---:|
+| L00 | 0.8303 | 0.9832 | 0.9244 | 0.9270 | 0.9746 | 6.75 / 2.88 |
+| L04 | 0.7604 | 0.9705 | 0.8582 | **0.0502** | **0.9463** | 10.94 / 2352.0 |
+| L10 | 0.7155 | 0.9252 | 0.7973 | 0.0766 | 0.8086 | 33.0 / 3184.0 |
+| L18 | 0.7116 | 0.9275 | 0.7755 | 0.0820 | 0.8138 | 56.5 / 3600.0 |
+| L22 | 0.7048 | 0.9288 | 0.7968 | 0.0961 | 0.8120 | 141.0 / 3584.0 |
+| L27 | 0.1359 | 0.8424 | 0.6572 | 0.0820 | 0.6579 | 896.0 / 2176.0 |
+
+### 3.2 Causal Factual Key-Swap (`n = 20` probes, Exp 1 & Exp 3A)
+Sources: [`tandem_ar_dlm/results_exp3/exp3_deep_keyswap_summary.json`](tandem_ar_dlm/results_exp3/exp3_deep_keyswap_summary.json), [`tandem_ar_dlm/results/exp1_keyswap_records.jsonl`](tandem_ar_dlm/results/exp1_keyswap_records.jsonl)
+
+![Exp 3A Deep Key-Swap Sweep L20-L26](tandem_ar_dlm/results_exp3/exp3_deep_keyswap_curve.png)
+
+Baseline accuracy on the 20 factual probes was `Dream-7B = 20/20 (1.00)` and `Qwen2.5-7B = 19/20 (0.95)`. Injecting `Qwen`'s source-prompt vector at the last prompt token position before `[MASK]` via norm-preserving directional blending yielded:
+
+| Layer / Band | Best `Identity` Cond Flip (`alpha`) | `Identity` Coherence | `Random Ortho` Cond Flip | Corpus `Procrustes` (Exp 1) |
+|---|---:|---:|---:|---:|
+| `L10 / L14 / L18` | 0.0000 | 1.0000 | 0.0000 | 0.0000 |
+| `L20` | 0.0000 | 1.0000 | 0.0000 | — |
+| `L21` | 0.1053 (`0.8 / 1.0`) | 1.0000 | 0.0000 | — |
+| **`L22` (Peak)** | **0.3158** (`1.0`) | **1.0000** | 0.0000 | 0.0000 |
+| `L23` | **0.2632** (`0.8 / 1.0`) | 1.0000 | 0.0000 | — |
+| `L24` | 0.1579 (`0.8`) | 1.0000 | 0.0000 | — |
+| `L25 / L26` | 0.0526 (`1.0`) | 1.0000 | 0.0000 | — |
+| `L21-24` | 0.2105 (`0.8`) | 1.0000 | 0.0000 | — |
+
+Verified `L22 identity` (`alpha = 1.0`) causal flips (`6/19`): `France → Japan` (`'Paris. It is'` → `'Tokyo. 1'`), `Japanese currency → British` (`'Japanese Yen.'` → `'pound. The pound'`), `Mexican currency → Indian` (`'Mexican Peso.'` → `'Indian rupee.'`), `tallest mountain → longest Egyptian river` (`'Everest, which is'` → `'Nile, which is'`), `frozen water → gas` (`'ice. It is'` → `'steam. Steam is'`), and `3 sides → 4 equal sides` (`'triangle. A triangle'` → `'square. A square'`).
+
+---
+
+## 4. Tandem Decoding via Causal-Frontier Coupling (`tandem_ar_dlm/`)
+
+### 4.1 Experiment 2: Creative Bidirectional & Dual-Anchor Bridges (`n = 40`, `k = 4`, `steps = 36`)
+Source: [`tandem_ar_dlm/results/exp2_tandem_summary.json`](tandem_ar_dlm/results/exp2_tandem_summary.json)
+
+![Experiment 2 Pareto Validity vs Diversity](tandem_ar_dlm/results/tandem_pareto_validity_diversity.png)
+
+| Arm | `Pass@1` | `Pass@k` | `Vendi(Valid)` | `Valid × Div` | Seam NLL |
+|---|---:|---:|---:|---:|---:|
+| `qwen_ar_t07` | 0.4938 | 0.8000 | 0.9159 | 0.7327 | **2.9227** |
+| `qwen_ar_t10` | 0.5750 | 0.9250 | 1.0824 | 1.0012 | 3.0459 |
+| `dream_dlm` | **0.7500** | 0.9750 | **1.2811** | 1.2491 | 3.5814 |
+| `opt1_residual_bridge` (`L10` Procrustes) | 0.6813 | **1.0000** | 1.2690 | **1.2690** | 3.5592 |
+| `opt2_frontier_poe` (`beta=0.40`) | 0.6250 | 0.9250 | 1.1314 | 1.0466 | 3.2856 |
+| `hybrid_1_plus_2` | 0.6312 | 0.9500 | 1.1480 | 1.0906 | 3.3064 |
+
+On creative writing alone, `Dream-7B` already outperformed `Qwen2.5-7B`; `opt1_residual_bridge` (running at `L10` Procrustes) edged `dream_dlm` on `Pass@k` (`1.0000` vs. `0.9750`) and `Valid × Div` (`1.2690` vs. `1.2491`) while trailing on `Pass@1`.
+
+### 4.2 Experiment 3B: Reasoning-Anchored Bridges (`n = 40`, `k = 4`, `steps = 32`, `peak = L22`)
+Source: [`tandem_ar_dlm/results_exp3/exp3_tandem_summary.json`](tandem_ar_dlm/results_exp3/exp3_tandem_summary.json)
+
+To test genuine mutual necessity, Experiment 3 evaluates 20 two-step arithmetic bridges and 20 two-hop factual bridges under strict verbatim opening/closing anchors and tight word limits (`[18, 36]` words), while upgrading Option 1 to zero-rotation `L22` residual injection.
+
+![Experiment 3 Reasoning-Anchored Bridges](tandem_ar_dlm/results_exp3/exp3_reasoning_tandem.png)
+
+| Arm | Anchor Rate | Reasoning Rate | Length `[18..36]` | `Pass@1` | `Pass@k` | `Vendi(Valid)` | **`Valid × Div`** | Arith `P@1 / P@k` | Factual `P@1 / P@k` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `qwen_ar_t02` | 0.6562 | **0.8375** | 0.8438 | 0.4313 | 0.4750 | 0.4950 | 0.2351 | 0.3125 / 0.35 | **0.5500** / 0.60 |
+| `qwen_ar_t07` | 0.5938 | **0.8313** | 0.8875 | 0.4000 | 0.5500 | 0.6022 | 0.3312 | 0.2875 / 0.35 | 0.5125 / **0.75** |
+| `dream_dlm` | **1.0000** | 0.5000 | **1.0000** | 0.5000 | 0.5250 | 0.5693 | 0.2989 | 0.9500 / 0.95 | 0.0500 / 0.10 |
+| `tandem_lpeak_identity` (`L22`) | **1.0000** | 0.5375 | **1.0000** | 0.5375 | 0.5750 | 0.6158 | 0.3541 | **1.0000 / 1.00** | 0.0750 / 0.15 |
+| **`tandem_frontier_poe`** | **1.0000** | **0.6875** | **1.0000** | **0.6875** | **0.8000** | **0.8960** | **0.7168** | 0.8750 / 0.90 | **0.5000 / 0.70** |
+| `tandem_lpeak_hybrid` | **1.0000** | 0.6500 | **1.0000** | 0.6500 | 0.7250 | 0.7980 | 0.5786 | 0.8875 / 0.90 | 0.4125 / 0.55 |
+
+Representative factual bridge (`exp3_f_02`, anchors *"Along the harbor desk,"* … *"faded ink stamp."*, requiring *Tokyo* before *Paris*):
+- `dream_dlm`: *"Along the harbor desk, 120 years ago, a piece of paper was left on a wooden desk, the date of arrival adorned with a faded ink stamp."* (`anchor=1.0, reasoning=0.0`)
+- `tandem_frontier_poe`: *"Along the harbor desk, Tokyo, the capital city of Japan, stands out a bit more, and the capital city of France, Paris, a faded ink stamp."* (`anchor=1.0, reasoning=1.0, len=1.0`)
+
+---
+
+## 5. Related Work Positioning & Next Steps for Main-Track Submission
+
+- **Differentiation:** Unlike *Planned Diffusion* (Israel et al., 2025), *Block Diffusion*, and *CaDDi*—which train single hybrid models primarily to accelerate generation—we couple two distinct frozen models training-free specifically to maximize **Constraint Validity × Valid Diversity** and ground the causal-frontier gate in **Experiment A**'s measured legibility collapse (`0.000`). Unlike *Where, When, and How to Steer Diffusion Language Models* (Petruzzi et al., Dec 2026), which extracts steering vectors inside the DLM itself, **Experiments 1 & 3A** test cross-paradigm AR → DLM residual transfer functionally.
+- **Limitations & Main-Track Hardening Plan:**
+  1. Evaluate on standard **Fill-in-the-Middle code infilling (`HumanEval-Infill`)** and/or **CommonGen** (`n = 100–200`) to eliminate synthetic-benchmark bias.
+  2. Add **FLOP/wall-time matched Best-of-N** baselines for both `Qwen2.5-7B` and `Dream-7B`.
+  3. Replicate on a **non-warm-started** AR/DLM pair (`Llama-3-8B-Instruct` ↔ `LLaDA-8B-Instruct`) to test whether `Procrustes` overtakes `Identity` when weights are independent.
+  4. Report `β` sensitivity and `frontier-only` vs. `all-token` PoE ablations with bootstrap confidence intervals.

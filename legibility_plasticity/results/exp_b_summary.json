@@ -1,0 +1,107 @@
+{
+  "t_int": 0.85,
+  "num_prompts": 25,
+  "k": 4,
+  "bon_n": 6,
+  "steps": 30,
+  "mock": false,
+  "elapsed_sec": 3181.77,
+  "arms": {
+    "sdxl_base": {
+      "num_prompts": 25,
+      "pass_at_1_mean": 0.17,
+      "pass_at_1_top": 0.36,
+      "pass_at_k": 0.48,
+      "mean_pred_score": 0.5985,
+      "vendi_valid": 0.5322,
+      "vendi_all": 1.4905,
+      "mean_pres": 1.0,
+      "mean_nfe_per_prompt": 120.0,
+      "mean_topo_retries": 0.0,
+      "by_family": {
+        "spatial_binding": {
+          "n": 17,
+          "pass_at_1": 0.25,
+          "pass_at_k": 0.7059
+        },
+        "counting": {
+          "n": 8,
+          "pass_at_1": 0.0,
+          "pass_at_k": 0.0
+        }
+      }
+    },
+    "post_bifurcation_patch": {
+      "num_prompts": 25,
+      "pass_at_1_mean": 0.16,
+      "pass_at_1_top": 0.36,
+      "pass_at_k": 0.44,
+      "mean_pred_score": 0.5885,
+      "vendi_valid": 0.4928,
+      "vendi_all": 1.4878,
+      "mean_pres": 0.9964,
+      "mean_nfe_per_prompt": 135.64,
+      "mean_topo_retries": 0.0,
+      "by_family": {
+        "spatial_binding": {
+          "n": 17,
+          "pass_at_1": 0.2353,
+          "pass_at_k": 0.6471
+        },
+        "counting": {
+          "n": 8,
+          "pass_at_1": 0.0,
+          "pass_at_k": 0.0
+        }
+      }
+    },
+    "best_of_n_matched": {
+      "num_prompts": 25,
+      "pass_at_1_mean": 0.17,
+      "pass_at_1_top": 0.36,
+      "pass_at_k": 0.44,
+      "mean_pred_score": 0.616,
+      "vendi_valid": 0.4985,
+      "vendi_all": 1.4928,
+      "mean_pres": 0.9038,
+      "mean_nfe_per_prompt": 180.0,
+      "mean_topo_retries": 0.0,
+      "by_family": {
+        "spatial_binding": {
+          "n": 17,
+          "pass_at_1": 0.25,
+          "pass_at_k": 0.6471
+        },
+        "counting": {
+          "n": 8,
+          "pass_at_1": 0.0,
+          "pass_at_k": 0.0
+        }
+      }
+    },
+    "telescoped_routed_director": {
+      "num_prompts": 25,
+      "pass_at_1_mean": 0.16,
+      "pass_at_1_top": 0.28,
+      "pass_at_k": 0.48,
+      "mean_pred_score": 0.581,
+      "vendi_valid": 0.5159,
+      "vendi_all": 1.5006,
+      "mean_pres": 0.9354,
+      "mean_nfe_per_prompt": 177.92,
+      "mean_topo_retries": 3.6,
+      "by_family": {
+        "spatial_binding": {
+          "n": 17,
+          "pass_at_1": 0.2353,
+          "pass_at_k": 0.7059
+        },
+        "counting": {
+          "n": 8,
+          "pass_at_1": 0.0,
+          "pass_at_k": 0.0
+        }
+      }
+    }
+  }
+}

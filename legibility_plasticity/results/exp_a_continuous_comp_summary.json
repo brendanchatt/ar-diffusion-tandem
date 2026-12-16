@@ -1,0 +1,120 @@
+{
+  "modality": "continuous_sdxl",
+  "num_probes": 12,
+  "total_evals": 108,
+  "t_topo": 0.95,
+  "t_surf": 0.95,
+  "recommended_t_int": 0.95,
+  "by_timestep": {
+    "0.95": {
+      "n": 12,
+      "gt_valid_rate": 0.0833,
+      "legibility_1step": 0.9167,
+      "kappa_1step": 0.0,
+      "legibility_4step": 1.0,
+      "kappa_4step": 1.0,
+      "surface_plasticity": 0.1667,
+      "topo_plasticity": 0.0,
+      "surface_pres": 0.8859,
+      "topo_pres": 0.9289
+    },
+    "0.90": {
+      "n": 12,
+      "gt_valid_rate": 0.0833,
+      "legibility_1step": 0.9167,
+      "kappa_1step": 0.0,
+      "legibility_4step": 1.0,
+      "kappa_4step": 1.0,
+      "surface_plasticity": 0.1667,
+      "topo_plasticity": 0.0833,
+      "surface_pres": 0.9204,
+      "topo_pres": 0.9442
+    },
+    "0.80": {
+      "n": 12,
+      "gt_valid_rate": 0.0833,
+      "legibility_1step": 0.9167,
+      "kappa_1step": 0.0,
+      "legibility_4step": 1.0,
+      "kappa_4step": 1.0,
+      "surface_plasticity": 0.0833,
+      "topo_plasticity": 0.0833,
+      "surface_pres": 0.952,
+      "topo_pres": 0.9631
+    },
+    "0.70": {
+      "n": 12,
+      "gt_valid_rate": 0.0833,
+      "legibility_1step": 0.9167,
+      "kappa_1step": 0.0,
+      "legibility_4step": 0.8333,
+      "kappa_4step": 0.4286,
+      "surface_plasticity": 0.0833,
+      "topo_plasticity": 0.0833,
+      "surface_pres": 0.9748,
+      "topo_pres": 0.9812
+    },
+    "0.60": {
+      "n": 12,
+      "gt_valid_rate": 0.0833,
+      "legibility_1step": 0.9167,
+      "kappa_1step": 0.0,
+      "legibility_4step": 0.9167,
+      "kappa_4step": 0.625,
+      "surface_plasticity": 0.0,
+      "topo_plasticity": 0.0,
+      "surface_pres": 0.9845,
+      "topo_pres": 0.9872
+    },
+    "0.50": {
+      "n": 12,
+      "gt_valid_rate": 0.0833,
+      "legibility_1step": 0.9167,
+      "kappa_1step": 0.0,
+      "legibility_4step": 0.9167,
+      "kappa_4step": 0.625,
+      "surface_plasticity": 0.0,
+      "topo_plasticity": 0.0,
+      "surface_pres": 0.9917,
+      "topo_pres": 0.9922
+    },
+    "0.40": {
+      "n": 12,
+      "gt_valid_rate": 0.0833,
+      "legibility_1step": 0.8333,
+      "kappa_1step": -0.0909,
+      "legibility_4step": 0.9167,
+      "kappa_4step": 0.625,
+      "surface_plasticity": 0.0,
+      "topo_plasticity": 0.0833,
+      "surface_pres": 0.9933,
+      "topo_pres": 0.9943
+    },
+    "0.30": {
+      "n": 12,
+      "gt_valid_rate": 0.0833,
+      "legibility_1step": 0.9167,
+      "kappa_1step": 0.625,
+      "legibility_4step": 0.8333,
+      "kappa_4step": -0.0909,
+      "surface_plasticity": 0.0,
+      "topo_plasticity": 0.0,
+      "surface_pres": 0.9976,
+      "topo_pres": 0.997
+    },
+    "0.20": {
+      "n": 12,
+      "gt_valid_rate": 0.0833,
+      "legibility_1step": 0.9167,
+      "kappa_1step": 0.625,
+      "legibility_4step": 0.8333,
+      "kappa_4step": -0.0909,
+      "surface_plasticity": 0.0,
+      "topo_plasticity": 0.0,
+      "surface_pres": 0.999,
+      "topo_pres": 0.9993
+    }
+  },
+  "elapsed_sec": 1032.14,
+  "mock": false
+}

@@ -1,0 +1,86 @@
+{
+  "config": {
+    "methods": [
+      "sdxl_cfg5",
+      "sdxl_cfg9",
+      "best_of_n",
+      "ppad_global",
+      "localized_director"
+    ],
+    "num_prompts": 3,
+    "k": 2,
+    "steps": 20,
+    "resolution": 1024,
+    "mock": false,
+    "sdxl_model": "stabilityai/stable-diffusion-xl-base-1.0",
+    "director_model": "Qwen/Qwen2.5-VL-7B-Instruct",
+    "seed": 42
+  },
+  "results": {
+    "sdxl_cfg5": {
+      "num_prompts": 3,
+      "k": 2,
+      "pass_at_1": 0.0,
+      "pass_at_k": 0.0,
+      "mean_predicate_score": 0.5167,
+      "vendi_valid": 0.0,
+      "vendi_all": 1.1985,
+      "mean_preservation": 1.0,
+      "intervention_rate": 0.0,
+      "mean_box_area": 0.0,
+      "elapsed_sec": 0.0
+    },
+    "sdxl_cfg9": {
+      "num_prompts": 3,
+      "k": 2,
+      "pass_at_1": 0.0,
+      "pass_at_k": 0.0,
+      "mean_predicate_score": 0.7167,
+      "vendi_valid": 0.0,
+      "vendi_all": 1.1579,
+      "mean_preservation": 0.9552,
+      "intervention_rate": 0.0,
+      "mean_box_area": 0.0,
+      "elapsed_sec": 0.0
+    },
+    "best_of_n": {
+      "num_prompts": 3,
+      "k": 2,
+      "pass_at_1": 0.0,
+      "pass_at_k": 0.3333,
+      "mean_predicate_score": 0.5833,
+      "vendi_valid": 0.3333,
+      "vendi_all": 1.1924,
+      "mean_preservation": 1.0,
+      "intervention_rate": 0.0,
+      "mean_box_area": 0.0,
+      "elapsed_sec": 0.0
+    },
+    "ppad_global": {
+      "num_prompts": 3,
+      "k": 2,
+      "pass_at_1": 0.0,
+      "pass_at_k": 0.0,
+      "mean_predicate_score": 0.4583,
+      "vendi_valid": 0.0,
+      "vendi_all": 1.1812,
+      "mean_preservation": 0.9433,
+      "intervention_rate": 0.8333,
+      "mean_box_area": 1.0,
+      "elapsed_sec": 50.7
+    },
+    "localized_director": {
+      "num_prompts": 3,
+      "k": 2,
+      "pass_at_1": 0.0,
+      "pass_at_k": 0.0,
+      "mean_predicate_score": 0.525,
+      "vendi_valid": 0.0,
+      "vendi_all": 1.2968,
+      "mean_preservation": 0.9308,
+      "intervention_rate": 0.8333,
+      "mean_box_area": 0.1967,
+      "elapsed_sec": 72.44
+    }
+  }
+}

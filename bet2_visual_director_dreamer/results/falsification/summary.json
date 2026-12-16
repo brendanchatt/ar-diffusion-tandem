@@ -1,0 +1,86 @@
+{
+  "config": {
+    "methods": [
+      "sdxl_cfg5",
+      "sdxl_cfg9",
+      "best_of_n",
+      "ppad_global",
+      "localized_director"
+    ],
+    "num_prompts": 30,
+    "k": 4,
+    "steps": 30,
+    "resolution": 1024,
+    "mock": false,
+    "sdxl_model": "stabilityai/stable-diffusion-xl-base-1.0",
+    "director_model": "Qwen/Qwen2.5-VL-7B-Instruct",
+    "seed": 42
+  },
+  "results": {
+    "sdxl_cfg5": {
+      "num_prompts": 30,
+      "k": 4,
+      "pass_at_1": 0.1333,
+      "pass_at_k": 0.2333,
+      "mean_predicate_score": 0.5533,
+      "vendi_valid": 0.2621,
+      "vendi_all": 1.5235,
+      "mean_preservation": 1.0,
+      "intervention_rate": 0.0,
+      "mean_box_area": 0.0,
+      "elapsed_sec": 0.0
+    },
+    "sdxl_cfg9": {
+      "num_prompts": 30,
+      "k": 4,
+      "pass_at_1": 0.1,
+      "pass_at_k": 0.3,
+      "mean_predicate_score": 0.5637,
+      "vendi_valid": 0.33,
+      "vendi_all": 1.4963,
+      "mean_preservation": 0.9347,
+      "intervention_rate": 0.0,
+      "mean_box_area": 0.0,
+      "elapsed_sec": 0.0
+    },
+    "best_of_n": {
+      "num_prompts": 30,
+      "k": 4,
+      "pass_at_1": 0.2333,
+      "pass_at_k": 0.3667,
+      "mean_predicate_score": 0.6225,
+      "vendi_valid": 0.4163,
+      "vendi_all": 1.5193,
+      "mean_preservation": 1.0,
+      "intervention_rate": 0.0,
+      "mean_box_area": 0.0,
+      "elapsed_sec": 0.0
+    },
+    "ppad_global": {
+      "num_prompts": 30,
+      "k": 4,
+      "pass_at_1": 0.1333,
+      "pass_at_k": 0.2333,
+      "mean_predicate_score": 0.5467,
+      "vendi_valid": 0.255,
+      "vendi_all": 1.5062,
+      "mean_preservation": 0.9619,
+      "intervention_rate": 0.6667,
+      "mean_box_area": 1.0,
+      "elapsed_sec": 0.0
+    },
+    "localized_director": {
+      "num_prompts": 30,
+      "k": 4,
+      "pass_at_1": 0.1667,
+      "pass_at_k": 0.2333,
+      "mean_predicate_score": 0.5571,
+      "vendi_valid": 0.2561,
+      "vendi_all": 1.5572,
+      "mean_preservation": 0.977,
+      "intervention_rate": 0.6667,
+      "mean_box_area": 0.1937,
+      "elapsed_sec": 0.0
+    }
+  }
+}

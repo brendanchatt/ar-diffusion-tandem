@@ -1,0 +1,10 @@
+# Cloud GPU dependencies for Bet 1 (AR-Guided Diffusion Language Models)
+# Note: transformers is capped below 4.52.0 for Dream-7B remote code compatibility.
+torch>=2.3.0
+transformers>=4.46.0,<4.52.0
+accelerate>=0.34.0
+numpy>=1.26.0
+scipy>=1.13.0
+sentence-transformers>=3.0.0
+matplotlib>=3.9.0
+tqdm>=4.66.0

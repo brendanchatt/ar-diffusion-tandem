@@ -1,0 +1,10 @@
+transformers==4.51.3
+diffusers==0.32.2
+accelerate==1.5.2
+safetensors>=0.4.5
+qwen-vl-utils>=0.0.10
+pillow>=10.3.0
+numpy>=1.26.4,<2.3.0
+scipy>=1.13.0
+matplotlib>=3.9.0
+tqdm>=4.66.0

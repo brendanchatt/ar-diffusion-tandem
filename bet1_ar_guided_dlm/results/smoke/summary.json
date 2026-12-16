@@ -1,0 +1,169 @@
+{
+  "config": {
+    "tasks": [
+      "countdown",
+      "infill"
+    ],
+    "methods": [
+      "ar_t06",
+      "dlm_t08",
+      "taps",
+      "poe_static",
+      "ar_guided_dlm"
+    ],
+    "num_prompts": 3,
+    "k": 4,
+    "max_new_tokens": 144,
+    "steps": 112,
+    "mock": false,
+    "dlm_model": "Dream-org/Dream-v0-Instruct-7B",
+    "ar_model": "Qwen/Qwen2.5-7B-Instruct",
+    "seed": 42
+  },
+  "results": {
+    "countdown": {
+      "ar_t06": {
+        "num_prompts": 3,
+        "k": 4,
+        "pass_at_1": 0.0,
+        "pass_at_k": 0.0,
+        "unique_valid_at_k": 0.0,
+        "mean_constraint_score": 0.0,
+        "vendi_all": 1.536,
+        "vendi_valid": 0.0,
+        "distinct_2": 0.5969,
+        "mean_ar_surprisal": 0.2349,
+        "mean_remask_frac": 0.0,
+        "elapsed_sec": 23.54
+      },
+      "dlm_t08": {
+        "num_prompts": 3,
+        "k": 4,
+        "pass_at_1": 0.0,
+        "pass_at_k": 0.0,
+        "unique_valid_at_k": 0.0,
+        "mean_constraint_score": 0.0,
+        "vendi_all": 2.5615,
+        "vendi_valid": 0.0,
+        "distinct_2": 0.8042,
+        "mean_ar_surprisal": 14.7688,
+        "mean_remask_frac": 0.0,
+        "elapsed_sec": 35.33
+      },
+      "taps": {
+        "num_prompts": 3,
+        "k": 4,
+        "pass_at_1": 0.0,
+        "pass_at_k": 0.0,
+        "unique_valid_at_k": 0.0,
+        "mean_constraint_score": 0.0,
+        "vendi_all": 2.168,
+        "vendi_valid": 0.0,
+        "distinct_2": 0.6152,
+        "mean_ar_surprisal": 1.5001,
+        "mean_remask_frac": 0.0,
+        "elapsed_sec": 35.28
+      },
+      "poe_static": {
+        "num_prompts": 3,
+        "k": 4,
+        "pass_at_1": 0.0,
+        "pass_at_k": 0.0,
+        "unique_valid_at_k": 0.0,
+        "mean_constraint_score": 0.0,
+        "vendi_all": 1.4822,
+        "vendi_valid": 0.0,
+        "distinct_2": 0.6443,
+        "mean_ar_surprisal": 1.1321,
+        "mean_remask_frac": 0.0,
+        "elapsed_sec": 54.7
+      },
+      "ar_guided_dlm": {
+        "num_prompts": 3,
+        "k": 4,
+        "pass_at_1": 0.0,
+        "pass_at_k": 0.0,
+        "unique_valid_at_k": 0.0,
+        "mean_constraint_score": 0.0,
+        "vendi_all": 2.5797,
+        "vendi_valid": 0.0,
+        "distinct_2": 0.8084,
+        "mean_ar_surprisal": 1.0326,
+        "mean_remask_frac": 0.1371,
+        "elapsed_sec": 45.69
+      }
+    },
+    "infill": {
+      "ar_t06": {
+        "num_prompts": 3,
+        "k": 4,
+        "pass_at_1": 0.3333,
+        "pass_at_k": 1.0,
+        "unique_valid_at_k": 3.3333,
+        "mean_constraint_score": 0.9762,
+        "vendi_all": 1.287,
+        "vendi_valid": 1.2105,
+        "distinct_2": 0.6053,
+        "mean_ar_surprisal": 0.3621,
+        "mean_remask_frac": 0.0,
+        "elapsed_sec": 6.9
+      },
+      "dlm_t08": {
+        "num_prompts": 3,
+        "k": 4,
+        "pass_at_1": 0.3333,
+        "pass_at_k": 0.6667,
+        "unique_valid_at_k": 2.3333,
+        "mean_constraint_score": 0.9167,
+        "vendi_all": 1.2749,
+        "vendi_valid": 0.8131,
+        "distinct_2": 0.5728,
+        "mean_ar_surprisal": 2.1185,
+        "mean_remask_frac": 0.0,
+        "elapsed_sec": 36.0
+      },
+      "taps": {
+        "num_prompts": 3,
+        "k": 4,
+        "pass_at_1": 1.0,
+        "pass_at_k": 1.0,
+        "unique_valid_at_k": 1.6667,
+        "mean_constraint_score": 1.0,
+        "vendi_all": 1.0083,
+        "vendi_valid": 1.0083,
+        "distinct_2": 0.2481,
+        "mean_ar_surprisal": 1.2625,
+        "mean_remask_frac": 0.0,
+        "elapsed_sec": 35.82
+      },
+      "poe_static": {
+        "num_prompts": 3,
+        "k": 4,
+        "pass_at_1": 0.6667,
+        "pass_at_k": 1.0,
+        "unique_valid_at_k": 3.3333,
+        "mean_constraint_score": 0.9762,
+        "vendi_all": 1.4,
+        "vendi_valid": 1.33,
+        "distinct_2": 0.6956,
+        "mean_ar_surprisal": 2.6723,
+        "mean_remask_frac": 0.0,
+        "elapsed_sec": 52.04
+      },
+      "ar_guided_dlm": {
+        "num_prompts": 3,
+        "k": 4,
+        "pass_at_1": 0.6667,
+        "pass_at_k": 0.6667,
+        "unique_valid_at_k": 2.6667,
+        "mean_constraint_score": 0.9524,
+        "vendi_all": 1.2404,
+        "vendi_valid": 0.842,
+        "distinct_2": 0.5519,
+        "mean_ar_surprisal": 1.2513,
+        "mean_remask_frac": 0.0931,
+        "elapsed_sec": 45.63
+      }
+    }
+  }
+}

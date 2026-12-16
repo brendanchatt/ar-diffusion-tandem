@@ -1,0 +1,176 @@
+{
+  "num_tasks": 40,
+  "k": 4,
+  "steps": 32,
+  "mid_len": 24,
+  "peak_spec": "22",
+  "peak_layers": [
+    22
+  ],
+  "elapsed_sec": 1232.93,
+  "mock": false,
+  "arms": {
+    "qwen_ar_t02": {
+      "num_tasks": 40,
+      "pass_at_1": 0.4313,
+      "pass_at_k": 0.475,
+      "anchor_rate": 0.6562,
+      "reasoning_rate": 0.8375,
+      "len_rate": 0.8438,
+      "vendi_valid": 0.495,
+      "valid_x_diversity": 0.2351,
+      "mean_seam_nll": 4.7743,
+      "by_family": {
+        "arithmetic_bridge": {
+          "n": 20,
+          "pass_at_1": 0.3125,
+          "pass_at_k": 0.35,
+          "reasoning_rate": 0.95,
+          "anchor_rate": 0.3125
+        },
+        "factual_anchored_bridge": {
+          "n": 20,
+          "pass_at_1": 0.55,
+          "pass_at_k": 0.6,
+          "reasoning_rate": 0.725,
+          "anchor_rate": 1.0
+        }
+      }
+    },
+    "qwen_ar_t07": {
+      "num_tasks": 40,
+      "pass_at_1": 0.4,
+      "pass_at_k": 0.55,
+      "anchor_rate": 0.5938,
+      "reasoning_rate": 0.8313,
+      "len_rate": 0.8875,
+      "vendi_valid": 0.6022,
+      "valid_x_diversity": 0.3312,
+      "mean_seam_nll": 4.7037,
+      "by_family": {
+        "arithmetic_bridge": {
+          "n": 20,
+          "pass_at_1": 0.2875,
+          "pass_at_k": 0.35,
+          "reasoning_rate": 0.925,
+          "anchor_rate": 0.2875
+        },
+        "factual_anchored_bridge": {
+          "n": 20,
+          "pass_at_1": 0.5125,
+          "pass_at_k": 0.75,
+          "reasoning_rate": 0.7375,
+          "anchor_rate": 0.9
+        }
+      }
+    },
+    "dream_dlm": {
+      "num_tasks": 40,
+      "pass_at_1": 0.5,
+      "pass_at_k": 0.525,
+      "anchor_rate": 1.0,
+      "reasoning_rate": 0.5,
+      "len_rate": 1.0,
+      "vendi_valid": 0.5693,
+      "valid_x_diversity": 0.2989,
+      "mean_seam_nll": 3.5015,
+      "by_family": {
+        "arithmetic_bridge": {
+          "n": 20,
+          "pass_at_1": 0.95,
+          "pass_at_k": 0.95,
+          "reasoning_rate": 0.95,
+          "anchor_rate": 1.0
+        },
+        "factual_anchored_bridge": {
+          "n": 20,
+          "pass_at_1": 0.05,
+          "pass_at_k": 0.1,
+          "reasoning_rate": 0.05,
+          "anchor_rate": 1.0
+        }
+      }
+    },
+    "tandem_lpeak_identity": {
+      "num_tasks": 40,
+      "pass_at_1": 0.5375,
+      "pass_at_k": 0.575,
+      "anchor_rate": 1.0,
+      "reasoning_rate": 0.5375,
+      "len_rate": 1.0,
+      "vendi_valid": 0.6158,
+      "valid_x_diversity": 0.3541,
+      "mean_seam_nll": 3.5488,
+      "by_family": {
+        "arithmetic_bridge": {
+          "n": 20,
+          "pass_at_1": 1.0,
+          "pass_at_k": 1.0,
+          "reasoning_rate": 1.0,
+          "anchor_rate": 1.0
+        },
+        "factual_anchored_bridge": {
+          "n": 20,
+          "pass_at_1": 0.075,
+          "pass_at_k": 0.15,
+          "reasoning_rate": 0.075,
+          "anchor_rate": 1.0
+        }
+      }
+    },
+    "tandem_frontier_poe": {
+      "num_tasks": 40,
+      "pass_at_1": 0.6875,
+      "pass_at_k": 0.8,
+      "anchor_rate": 1.0,
+      "reasoning_rate": 0.6875,
+      "len_rate": 1.0,
+      "vendi_valid": 0.896,
+      "valid_x_diversity": 0.7168,
+      "mean_seam_nll": 3.8568,
+      "by_family": {
+        "arithmetic_bridge": {
+          "n": 20,
+          "pass_at_1": 0.875,
+          "pass_at_k": 0.9,
+          "reasoning_rate": 0.875,
+          "anchor_rate": 1.0
+        },
+        "factual_anchored_bridge": {
+          "n": 20,
+          "pass_at_1": 0.5,
+          "pass_at_k": 0.7,
+          "reasoning_rate": 0.5,
+          "anchor_rate": 1.0
+        }
+      }
+    },
+    "tandem_lpeak_hybrid": {
+      "num_tasks": 40,
+      "pass_at_1": 0.65,
+      "pass_at_k": 0.725,
+      "anchor_rate": 1.0,
+      "reasoning_rate": 0.65,
+      "len_rate": 1.0,
+      "vendi_valid": 0.798,
+      "valid_x_diversity": 0.5786,
+      "mean_seam_nll": 3.9256,
+      "by_family": {
+        "arithmetic_bridge": {
+          "n": 20,
+          "pass_at_1": 0.8875,
+          "pass_at_k": 0.9,
+          "reasoning_rate": 0.8875,
+          "anchor_rate": 1.0
+        },
+        "factual_anchored_bridge": {
+          "n": 20,
+          "pass_at_1": 0.4125,
+          "pass_at_k": 0.55,
+          "reasoning_rate": 0.4125,
+          "anchor_rate": 1.0
+        }
+      }
+    }
+  }
+}
