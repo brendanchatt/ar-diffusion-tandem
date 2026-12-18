@@ -9,7 +9,7 @@ See **[ARTICLE.md](ARTICLE.md)** for a candid narrative overview and research di
 - [`bet1_ar_guided_dlm/`](bet1_ar_guided_dlm/) — Early negative result: AR-surprisal token remasking on `Dream-7B` (`countdown` and `infill`).
 - [`bet2_visual_director_dreamer/`](bet2_visual_director_dreamer/) — Early negative result: late-trajectory localized rewinding on `SDXL` driven by `Qwen2.5-VL-7B`.
 - [`legibility_plasticity/`](legibility_plasticity/) — **Experiment A & B:** Cross-modal Legibility–Plasticity phase diagrams (`SDXL` vs. `Dream-7B`), 4-step Telescoping recovery, and pre-bifurcation routed steering (`t_int = 0.85`).
-- [`tandem_ar_dlm/`](tandem_ar_dlm/) — **Experiments 1–3 (completed):** Layerwise alignment (`raw_cka` norm-spike masking vs. `unit_cka`), deep zero-rotation causal key-swap (`L22` peak = `31.58%`), and causal-frontier Product-of-Experts (`tandem_frontier_poe`: `0.6875 Pass@1`, `0.8000 Pass@k`, `2.16×` valid diversity over best standalone baseline). Next-phase scripts (`exp_latent_transfer.py` for cross-paradigm / cross-tokenizer contrastive & steering transfer, plus `stats_utils.py`, `exp4_code_fim.py`, `exp5_llada_generalization.py`, `exp6_ablations_and_bon.py`, `plot_levelup.py`) are scaffolded and unit-tested locally with `--mock` (pending GPU runs).
+- [`tandem_ar_dlm/`](tandem_ar_dlm/) — **Experiments 1–3, 7 & Option 2 (completed):** Layerwise alignment (`raw_cka` norm-spike masking vs. `unit_cka`), deep zero-rotation causal key-swap (`L22` peak = `31.58%`), causal-frontier Product-of-Experts (`tandem_frontier_poe`: `0.6875 Pass@1`, `0.8000 Pass@k`, `2.16×` valid diversity over best standalone baseline), **Option 2** cross-family/cross-tokenizer latent transfer (`exp_latent_transfer.py`: confirming `25.0%` `L23` flips + `+9.0`-word steering on warm-started `Dream-7B` vs. `0.0–2.5%` on from-scratch `LLaDA-8B`), and **Experiment 7** parameter-matched `7B+7B` vs. `14B AR + CoT + BoN-16` (`exp7_param_matched_frontier.py`). Archived `exp4`/`exp5`/`exp6` scripts are also locally tested with `--mock`.
 
 ## Headline Results
 
@@ -21,12 +21,15 @@ See **[ARTICLE.md](ARTICLE.md)** for a candid narrative overview and research di
   - `tandem_lpeak_identity` (`L22`): `0.5375` `Pass@1`, `0.5750` `Pass@k`
   - `tandem_frontier_poe`: **`0.6875` `Pass@1`, `0.8000` `Pass@k`, `0.8960` `Vendi(Valid)`**
 
+- **Warm-Start Boundary on Latent Transfer (Option 2, `n=40`, 5-fold CV):** Zero-rotation `identity` at `L23` reaches `25.0%` factual flips (`p=0.002`) and `+9.0`-word 1-shot conciseness steering (`p=0.000`) on `Qwen → Dream`, while all fitted rotations/ridges fail (`0–5%`) and from-scratch `LLaDA-8B` stays at `0.0%` (`Llama-3 → LLaDA`) and `2.5%` (`Qwen → LLaDA`).
+- **Parameter-Matched `7B+7B` vs. `14B` AR Flagship (Exp 7, `n=40, k=8`):**
+  - Overall `Pass@8`: `qwen7b_ar_cot` (`0.9000`) and `qwen14b_ar_cot` (`0.8500`) beat `tandem_diff_explore_ar_exec` (`0.7250`; `p=0.302`) and dominate on 7-slot scheduling (`0.90` vs. `0.50`, `p=0.021`).
+  - On constrained Python algorithms (`n=20`), `tandem_diff_explore_ar_exec` matches top `Pass@8` (`0.95` vs. `0.80` `14B CoT`, `0.70` `14B BoN-16`) while lifting **`Unique Valid Strategies @ 8` to `4.80`** (`p=0.000` vs. `14B CoT` `2.30`, `p=0.001` vs. `7B CoT` `2.90`).
+
 ## Research Focus & Next Direction
 
-Rather than merely patching a weaker text diffusion model on tasks where mature AR models dominate, the primary focus going forward is harnessing diffusion's genuine structural advantages to **outperform strong AR (+ CoT / Best-of-N) baselines**:
-1. **Global constraint satisfaction & goal-conditioned planning** — tightly coupled invariants and fixed-endpoint plans where left-to-right AR faces early commitment traps.
-2. **Anti-mode-collapse exploration (`Pass@k` scaling)** — using diffusion's multimodal basin coverage to propose genuinely diverse global skeletons paired with crisp AR execution/verification, directly benchmarked against compute-matched AR Best-of-N.
-3. **Mechanistic validation (ready locally in `exp_latent_transfer.py`)** — a fast check on Layer 22 contrastive/cross-tokenizer representation transfer across `Qwen2.5-7B → Dream-7B`, `Llama-3-8B → LLaDA-8B`, and `Qwen2.5-7B → LLaDA-8B`.
+1. **Strategy-space exploration over token-level drafting:** Pursue diffusion's `2×` structural diversity gain (`Unique Valid Strategies @ 8`) on harder multi-approach coding/math benchmarks against `N`-sample AR CoT.
+2. **Avoid AR-dominant linear reasoning traps:** Empirical Exp 7 results show sequential CoT (`0.90`) decisively beats current 7B diffusion drafting (`0.50`) on discrete constraint scheduling.
 
 ## Running Local CPU Unit Tests
 

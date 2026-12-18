@@ -17,6 +17,15 @@ from exp3_l22_tandem import run_exp3
 from exp4_code_fim import run_exp4
 from exp5_llada_generalization import run_exp5
 from exp6_ablations_and_bon import audit_exp3_ar_failures, run_exp6
+from exp7_param_matched_frontier import (
+    ast_constraint_and_fingerprint,
+    generate_algo_diversity_tasks,
+    generate_schedule_tasks,
+    run_exp7,
+    unbiased_pass_at_m,
+    verify_algo_task,
+    verify_schedule_solution,
+)
 from exp_latent_transfer import (
     generate_factual_probes_40,
     generate_steering_tasks,
@@ -266,6 +275,50 @@ class TestMockEndToEnd(unittest.TestCase):
             # Resume idempotency check
             s_res = run_latent_transfer(out_dir=tmp, mock=True)
             self.assertEqual(len(s_res["pairs"]), 3)
+
+    def test_exp7_schedules_algo_verifiers_and_mock(self):
+        self.assertAlmostEqual(unbiased_pass_at_m(8, 0, 4), 0.0, places=5)
+        self.assertAlmostEqual(unbiased_pass_at_m(8, 8, 1), 1.0, places=5)
+        self.assertAlmostEqual(unbiased_pass_at_m(8, 1, 4), 0.5, places=5)
+
+        scheds = generate_schedule_tasks(n=20, seed=42)
+        self.assertEqual(len(scheds), 20)
+        for t in scheds:
+            self.assertGreaterEqual(t["n_valid_solutions"], 2)
+            self.assertLessEqual(t["n_valid_solutions"], 8)
+            ver = verify_schedule_solution(f"Step by step...\nAnswer: {t['example_valid']}", t)
+            self.assertTrue(ver["valid"], f"Valid schedule rejected for {t['id']}")
+            bad_ver = verify_schedule_solution("S1=A, S2=A, S3=B, S4=C, S5=D, S6=E, S7=F", t)
+            self.assertFalse(bad_ver["valid"])
+
+        algos = generate_algo_diversity_tasks(n=20)
+        self.assertEqual(len(algos), 20)
+        for t in algos:
+            v = verify_algo_task(t["ref_sol"], t)
+            self.assertTrue(v["valid"], f"Ref sol failed on {t['id']}: {v.get('error')}")
+            self.assertTrue(v["ast_fingerprint"])
+
+        # AST constraint blocks forbidden builtin sorted() on algo_00 even if tests pass
+        banned = verify_algo_task("    return sorted(nums)\n", algos[0])
+        self.assertFalse(banned["valid"])
+        self.assertTrue(banned["syntax_ok"])
+        self.assertFalse(banned["constraint_ok"])
+
+        # Variable-renamed equivalent implementations collapse to SAME ast_fingerprint
+        fp1 = ast_constraint_and_fingerprint("def f(x):\n    res = x + 1\n    return res\n", [], [], "f")["ast_fingerprint"]
+        fp2 = ast_constraint_and_fingerprint("def f(y):\n    out = y + 1\n    return out\n", [], [], "f")["ast_fingerprint"]
+        fp3 = ast_constraint_and_fingerprint("def f(x):\n    res = x + 2\n    return res\n", [], [], "f")["ast_fingerprint"]
+        self.assertEqual(fp1, fp2)
+        self.assertNotEqual(fp1, fp3)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            s7 = run_exp7(out_dir=tmp, n_per_family=2, k=4, n_bon=8, steps=12, mock=True)
+            self.assertEqual(s7["num_tasks"], 4)
+            self.assertEqual(len(s7["arms"]), 6)
+            self.assertIn("tandem_diff_explore_ar_exec_vs_qwen14b_ar_cot_bon", s7["paired_comparisons"])
+            self.assertTrue(os.path.exists(os.path.join(tmp, "exp7_report.md")))
+            s7_res = run_exp7(out_dir=tmp, n_per_family=2, k=4, n_bon=8, steps=12, mock=True)
+            self.assertEqual(s7_res["arms"]["qwen14b_ar_cot_bon"]["num_tasks"], 4)
 
 
 if __name__ == "__main__":

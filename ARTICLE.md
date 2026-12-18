@@ -83,17 +83,36 @@ Put plainly: we have documented **where naive hybrids break, a weird Layer 22 in
 
 ---
 
-## 5. Next Steps: Harnessing Diffusion Where AR Actually Hits a Wall
+## 5. What Happened When We Ran the Make-or-Break Tests
 
-Looking back honestly at the path so far, it is easy to fall into a trap: spending all your energy **making a weaker 7B diffusion model less bad** on general language or trivia where mature autoregressive models already dominate.
+We ran both follow-up experiments directly on a 46 GB A40 GPU (`~$2.21` total compute): **Experiment 7** ([`exp7_param_matched_frontier.py`](tandem_ar_dlm/exp7_param_matched_frontier.py)), pitting `7B Diffusion + 7B AR` (`14B` total) head-to-head against a **parameter-matched `14B` AR flagship (`Qwen2.5-14B-Instruct` with Chain-of-Thought and Best-of-16)**, and **Option 2** ([`exp_latent_transfer.py`](tandem_ar_dlm/exp_latent_transfer.py)), testing whether Layer 22 brain-to-brain transfer survives outside warm-started clones onto from-scratch **`LLaDA-8B-Instruct`**.
 
-If the real goal is using diffusion's genuine strengths to *outperform* strong AR models, the next experiments need to flip the setup — stopping on AR's home turf and testing where left-to-right decoding hits structural limits even with Chain-of-Thought and Best-of-N:
+The results drew a sharp, honest boundary around where this actually helps and where it doesn't:
 
-1. **Global constraint satisfaction & goal-conditioned planning:** Tightly coupled problems — planning from a fixed start state through coupled invariants to a fixed goal state, logic/combinatorial grids, or multi-hole coupled constraints — where committing blindly to token #1 forces irreversible mistakes before token #20 is visible, and parallel bidirectional updates act as genuine global belief propagation.
-2. **Diffusion as an anti-mode-collapse explorer (`Pass@k` scaling):** RLHF-tuned AR models frequently collapse onto one dominant strategy and fail the *same way* across `N` samples. Testing **Diffusion-Seeded Diverse Plans + AR Execution** against **compute-matched AR CoT Best-of-N** directly asks whether diffusion's multimodal exploration lets a solver try genuinely distinct hypotheses rather than repeating one rut.
-3. **Lightweight mechanistic cross-check already staged ([`exp_latent_transfer.py`](tandem_ar_dlm/exp_latent_transfer.py)):** Alongside those capability-first directions (and the archived code-infilling / BoN scripts in [`tandem_ar_dlm/`](tandem_ar_dlm/)), we also have a fast Layer 22 cross-tokenizer test ready (`Qwen2.5-7B → Dream-7B` vs. `LLaDA-8B` + `Llama-3-8B`) to settle cheaply whether the brain-to-brain transfer quirk extends beyond warm-started weights or is strictly a warm-start echo.
+### Result A: Overall `7B+7B` Still Trails `14B` AR — *Except* on Structural Code Diversity
+![Experiment 7 Parameter-Matched 7B+7B vs 14B AR](tandem_ar_dlm/results_exp7/fig_exp7_param_matched.png)
 
-The compass going forward is straightforward: stop trying to prop diffusion up at prose trivia, and test it strictly on global planning and `Pass@k` exploration where linear AR models genuinely struggle.
+Across all `n = 40` hard tasks (`k = 8` draws each):
+- **Overall solve rate (`Pass@8`):** `Qwen2.5-7B CoT` (`0.9000`) and `Qwen2.5-14B CoT` (`0.8500`, `BoN-16` `0.7750`) beat our best tandem (`tandem_diff_explore_ar_exec`: `0.7250 Pass@8`, `0.4219 Pass@1`; `p = 0.302` vs. `14B CoT`). Direct non-CoT diffusion (`dream7b_dlm = 0.2000`, `tandem_frontier_poe_global = 0.1500`) collapsed.
+- **On 7-slot constraint schedules (`n = 20`), AR CoT won cleanly:** `14B CoT` hit `0.90` `Pass@8` (`0.4813 Pass@1`) and `7B CoT` hit `0.85`, while `tandem_diff_explore_ar_exec` dropped to `0.50` (`p = 0.021`). Seeding `Qwen-7B` with a noisy `Dream` slot draft anchored the AR executor onto bad partial assignments rather than letting CoT search cleanly from scratch.
+- **On constrained Python algorithms (`n = 20`, AST-verified bans on shortcuts like `sorted()`, `set()`, or `*`), Diffusion Exploration + AR Execution broke AR mode collapse:** `tandem_diff_explore_ar_exec` matched the top `0.95` `Pass@8` (`+15` pts above `14B CoT` `0.80` and `+25` pts above `14B BoN-16` `0.70`, `p = 0.0625`), while lifting **`Unique Valid Strategies @ 8` to `4.80`** — **more than double `14B CoT` (`2.30`, `p = 0.000`) and `14B BoN-16` (`2.10`, `p = 0.000`)** (`7B CoT = 2.90`, `p = 0.001`). Using `Dream-7B` strictly to generate diverse strategy sketches and letting `Qwen-7B` write the actual code more than doubled structural exploration without hurting `Pass@8`.
+
+### Result B: Layer 22 Transfer Is Strictly a Warm-Start Phenomenon
+![Cross-Paradigm and Cross-Tokenizer Latent Transfer](tandem_ar_dlm/results_latent/fig_latent_transfer.png)
+
+Testing `n = 40` factual probes (5-fold CV, `~8,600–8,900` full-rank aligned corpus tokens) plus 1-shot behavioral steering across three pairs settled the mechanistic question cleanly:
+- **Warm-started (`Qwen → Dream`):** Zero-rotation `identity` peaked at **Layer 23 (`25.0%` factual flips, `95% CI [12.5%, 37.5%]`, `p = 0.002` vs. random orthogonal)** and shifted 1-shot conciseness steering by **`+9.0` words (`10.25` vs. `19.25` words, `p = 0.000`)** — yet every learned rotation or ridge map (`corpus_procrustes 0.0%`, `contrastive_procrustes 5.0%`, `lowrank_ridge 2.5%`) failed.
+- **From-scratch (`Llama-3 → LLaDA` and cross-tokenizer `Qwen → LLaDA`):** Factual transfer collapsed to **`0.0%` (`Llama-3 → LLaDA`)** and **`2.5%` (`Qwen → LLaDA`)**, with weak or null steering (`+1.75` words `p = 0.008` on `Llama-3 → LLaDA`, null on `Qwen → LLaDA`).
+
+---
+
+## 6. Bottom Line & Next Direction
+
+Two clear, durable conclusions emerge from the full experimental arc:
+1. **Closed-form linear activation bridges do not cross independent training runs.** Layer 22–23 causal transfer is real inside warm-started weights (`Dream-7B ← Qwen2.5-7B`) and collapses on independently trained `LLaDA-8B`; cross-paradigm latent bridges will require learned nonlinear adapters rather than matrix rotations.
+2. **Diffusion's real leverage alongside strong AR models is *strategy-space exploration*, not token-level drafting.** On multi-step logic puzzles where sequential reasoning dominates (`S1..S7` schedules), AR CoT beats current 7B diffusion decisively (`0.90` vs. `0.50`). Where diffusion *actually* shines at equal total parameter count (`14B`) is seeding **diverse high-level algorithmic strategies** ahead of an AR executor (`4.80` vs. `2.10–2.30` unique valid algorithms out of 8 tries at `0.95 Pass@8`).
+
+The natural next step if pushing further is **pursuing that exact `Pass@k` exploration advantage** on harder multi-approach coding/math benchmarks against `N`-sample CoT — paired with fast, small diffusion strategy proposers rather than full per-token diffusion decoding.
 
 ---
 

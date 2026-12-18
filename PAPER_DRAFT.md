@@ -180,10 +180,46 @@ Representative factual bridge (`exp3_f_02`, anchors *"Along the harbor desk,"* �
 
 ---
 
-## 5. Related Work Positioning & Next Steps for Main-Track Submission
+## 5. Parameter-Matched Frontier Stress Test & Cross-Family Generalization
 
-- **Differentiation:** Unlike *Planned Diffusion* (Israel et al., 2025), *Block Diffusion*, and *CaDDi*—which train single hybrid models primarily to accelerate generation—we couple two distinct frozen models training-free specifically to maximize **Constraint Validity × Valid Diversity** and ground the causal-frontier gate in **Experiment A**'s measured legibility collapse (`0.000`). Unlike *Where, When, and How to Steer Diffusion Language Models* (Petruzzi et al., Dec 2026), which extracts steering vectors inside the DLM itself, **Experiments 1 & 3A** test cross-paradigm AR → DLM residual transfer functionally.
-- **Limitations & Next-Stage Focus:**
-  1. **Harness Diffusion's Structural Advantages Over Strong AR (+ CoT / Best-of-N):** Move beyond prose trivia and 1-hole infilling onto **global constraint-satisfaction / goal-conditioned planning** (where left-to-right commitment creates irreversible errors) and **anti-mode-collapse `Pass@k` exploration** (diffusion-seeded diverse global skeletons sharpened/verified by AR, tested directly against compute-matched AR CoT Best-of-N).
-  2. **Prefix-Clamped Compute-Matched Baselines & Code Evaluation:** Add prefix-clamped Best-of-N (`N=12 → top k=4`) and `β` / frontier-vs-all-positions ablations (`exp6_ablations_and_bon.py`) alongside `HumanEval` FIM (`exp4_code_fim.py`) with paired bootstrap CIs and McNemar tests.
-  3. **Non-Warm-Started Cross-Family & Cross-Tokenizer Generalization:** Replicate on from-scratch `LLaDA-8B-Instruct` paired with `Meta-Llama-3-8B-Instruct` (`exp5_llada_generalization.py`) and test contrastive/low-rank subspace vs. `Identity` causal transfer across mismatched tokenizers (`Qwen2.5-7B → LLaDA-8B` in `exp_latent_transfer.py`).
+To test whether the findings above survive (a) non-warm-started diffusion architectures and cross-tokenizer spaces, and (b) head-to-head competition against a parameter-matched 14B AR flagship with Chain-of-Thought and Best-of-N, we ran two follow-up GPU studies (`exp_latent_transfer.py` and `exp7_param_matched_frontier.py`).
+
+### 5.1 Option 2: Cross-Paradigm & Cross-Tokenizer Latent Transfer (`n = 40` probes, 5-fold CV)
+Sources: [`tandem_ar_dlm/results_latent/exp_latent_transfer_summary.json`](tandem_ar_dlm/results_latent/exp_latent_transfer_summary.json), [`tandem_ar_dlm/results_latent/latent_transfer_report.md`](tandem_ar_dlm/results_latent/latent_transfer_report.md)
+
+![Option 2 Cross-Paradigm and Cross-Tokenizer Latent Transfer](tandem_ar_dlm/results_latent/fig_latent_transfer.png)
+
+| Pair (`Warm-Started` / `Same-Tok`) | Corpus Tokens | Peak Depth (`L_ar → L_dlm`) | `Identity` | `Corpus Proc.` | `Contrastive Proc.` | `Low-Rank Ridge` | `Random Ortho` | `concise_vs_elaborate` Steering Best Δ (`p`) |
+|---|---:|---|---:|---:|---:|---:|---:|---:|
+| `qwen_to_dream` (`True` / `True`) | 8,898 | `0.85` (`L23→L23`) | **0.2500** (`p=0.002`) | 0.0000 | 0.0500 | 0.0250 | 0.0000 | **`+9.00` words (`p=0.000`, `identity`)** |
+| `llama3_to_llada` (`False` / `True`) | 8,553 | `0.75` (`L23→L23`) | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0250 | `+1.75` words (`p=0.008`, `contr_proc`) |
+| `qwen_to_llada` (`False` / `False`) | 8,622 | `0.90` (`L24→L28`) | — | 0.0000 | 0.0250 | 0.0000 | 0.0000 | `-0.08` words (`p=0.910`, null) |
+
+Even with `8,553–8,898` full-rank character-aligned corpus tokens plus centered factual covariances, closed-form orthogonal and ridge maps failed to generalize factual key-swapping to from-scratch `LLaDA-8B` (`0.0%` / `2.5%`) and failed to match zero-rotation `identity` on `Qwen → Dream` (`25.0%` at `L23`, `20.0%` at `L22`). Layer 22–23 causal transfer is thus strictly a warm-start basis-survival effect rather than a model-agnostic linear bridge.
+
+### 5.2 Experiment 7: Parameter-Matched `7B+7B` Tandem vs. `Qwen2.5-14B-Instruct` (`n = 40`, `k = 8`)
+Sources: [`tandem_ar_dlm/results_exp7/exp7_summary.json`](tandem_ar_dlm/results_exp7/exp7_summary.json), [`tandem_ar_dlm/results_exp7/exp7_report.md`](tandem_ar_dlm/results_exp7/exp7_report.md)
+
+![Experiment 7 Parameter-Matched Scaling and Diversity](tandem_ar_dlm/results_exp7/fig_exp7_param_matched.png)
+
+| Arm | `Pass@1` | `Pass@4` | `Pass@8` | `Unique Valid @ 8` | `Vendi(Valid)` | Sched `P@1 / P@8 / Uniq` | Algo `P@1 / P@8 / Uniq` | Wall (s/cand) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `qwen14b_ar_cot` | 0.5156 | 0.7796 | 0.8500 | 2.0000 | 0.9107 | 0.4813 / **0.90** / 1.70 | 0.5500 / 0.80 / 2.30 | 5.081 |
+| `qwen14b_ar_cot_bon` (`N=16`) | 0.5156 | 0.7464 | 0.7750 | 2.0000 | 0.8332 | **0.5125** / 0.85 / **1.90** | 0.5188 / 0.70 / 2.10 | 10.057 |
+| `qwen7b_ar_cot` | **0.5531** | **0.7879** | **0.9000** | 2.1000 | **0.9795** | 0.2625 / 0.85 / 1.30 | **0.8438** / **0.95** / 2.90 | 2.141 |
+| `dream7b_dlm` | 0.0906 | 0.1686 | 0.2000 | 0.4250 | 0.2082 | 0.0000 / 0.00 / 0.00 | 0.1812 / 0.40 / 0.85 | 0.998 |
+| `tandem_frontier_poe_global` | 0.0844 | 0.1318 | 0.1500 | 0.2500 | 0.1535 | 0.0000 / 0.00 / 0.00 | 0.1688 / 0.30 / 0.50 | 2.030 |
+| `tandem_diff_explore_ar_exec` | 0.4219 | 0.6314 | 0.7250 | **2.7250** | 0.8317 | 0.1125 / 0.50 / 0.65 | 0.7312 / **0.95** / **4.80** | 2.963 |
+
+- **Negative Overall Result on Schedules:** Pure AR with CoT (`qwen14b_ar_cot = 0.90`, `qwen7b_ar_cot = 0.85`) decisively outperformed `tandem_diff_explore_ar_exec` (`0.50`, McNemar `p = 0.0215` vs. `14B CoT`, `p = 0.0391` vs. `14B BoN-16`), and non-CoT diffusion scored `0.00`. On overall 40-task `Pass@8`, `tandem_diff_explore_ar_exec` (`0.7250`) trailed both `14B CoT` (`0.8500`, `p = 0.3018`) and `7B CoT` (`0.9000`).
+- **Significant Anti-Mode-Collapse Exploration on Code (`constrained_algo_diversity`, `n = 20`):** Seeding `Qwen-7B` with `Dream-7B` strategy sketches matched the top `0.95 Pass@8` (`+15` pts above `14B CoT` `0.80`; `+25` pts above `14B BoN-16` `0.70`, `p = 0.0625`) while lifting normalized AST **`Unique Valid Strategies @ 8` to `4.80`** (`p = 0.000` vs. `14B CoT` `2.30`, `p = 0.000` vs. `14B BoN-16` `2.10`, `p = 0.001` vs. `7B CoT` `2.90`).
+
+---
+
+## 6. Related Work Positioning & Conclusions
+
+- **Differentiation:** Unlike *Planned Diffusion* (Israel et al., 2025), *Block Diffusion*, *DiffuSpec*, *FlashDLM*, and *PoE-Bridge*—which primarily target faster parallel drafting toward AR quality—we test when coupled AR + diffusion architectures beat parameter-matched AR baselines and isolate mechanistic limits.
+- **Conclusions & Future Work:**
+  1. Closed-form linear latent transfer (`Identity` at `L22–L23`) depends on warm-start basis survival and does not transfer factual keys to independently trained `LLaDA-8B`.
+  2. When sequential CoT reasoning dominates (`S1..S7` scheduling), single AR models clearly outperform `7B+7B` diffusion hybrids.
+  3. The durable upside lies in **strategy-space exploration (`Pass@k` diversity)**, where lightweight diffusion plan proposers (`Dream-7B` sketches) break AR mode collapse (`2.09×–2.29×` more unique valid AST algorithms than `14B` AR at equal `Pass@8 = 0.95`).

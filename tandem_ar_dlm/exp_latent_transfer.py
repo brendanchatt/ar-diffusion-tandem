@@ -249,10 +249,17 @@ def fit_latent_map(
     a_train: Any,
     b_train: Any,
     seed: int = 42,
-    ridge_rank: int = 16,
-    ridge_reg: float = 1.0,
+    ridge_rank: int = 256,
+    ridge_reg: float = 5.0,
+    a_corpus: Any = None,
+    b_corpus: Any = None,
 ) -> Dict[str, Any]:
-    """Fit a closed-form linear/subspace map supporting square AND rectangular D_a -> D_b."""
+    """Fit a closed-form linear/subspace map supporting square AND rectangular D_a -> D_b.
+
+    When `a_corpus`/`b_corpus` are supplied alongside small-N factual probes, `contrastive_procrustes`
+    and `lowrank_ridge` combine full-rank corpus covariance with up-weighted centered factual
+    covariance so nullspace dimensions remain pinned rather than getting random SVD rotations.
+    """
     import torch
     import torch.nn.functional as F
 
@@ -282,10 +289,19 @@ def fit_latent_map(
         b_f = b_train.float()
         mu_a = a_f.mean(dim=0, keepdim=True)
         mu_b = b_f.mean(dim=0, keepdim=True)
-        a_c = a_f - mu_a
-        b_c = b_f - mu_b
-        std_b = b_c.norm(dim=-1).mean().clamp_min(1e-6)
-        u, _, vt = torch.linalg.svd(F.normalize(a_c, dim=-1).T @ F.normalize(b_c, dim=-1), full_matrices=False)
+        a_c = F.normalize(a_f - mu_a, dim=-1)
+        b_c = F.normalize(b_f - mu_b, dim=-1)
+        fact_cov = a_c.T @ b_c
+        if a_corpus is not None and b_corpus is not None and a_corpus.shape[0] > 0:
+            ac_u = F.normalize(a_corpus.float(), dim=-1)
+            bc_u = F.normalize(b_corpus.float(), dim=-1)
+            corp_cov = (ac_u.T @ bc_u) / max(1.0, float(ac_u.shape[0]))
+            fact_cov_n = fact_cov / max(1.0, float(a_c.shape[0]))
+            cov = corp_cov + 8.0 * fact_cov_n
+        else:
+            cov = fact_cov
+        std_b = (b_f - mu_b).norm(dim=-1).mean().clamp_min(1e-6)
+        u, _, vt = torch.linalg.svd(cov, full_matrices=False)
         return {
             "type": "contrastive_procrustes",
             "R": u @ vt,
@@ -299,15 +315,22 @@ def fit_latent_map(
         b_f = b_train.float()
         mu_a = a_f.mean(dim=0, keepdim=True)
         mu_b = b_f.mean(dim=0, keepdim=True)
-        a_c = a_f - mu_a
-        b_c = b_f - mu_b
-        u, s, vt = torch.linalg.svd(a_c, full_matrices=False)
+        a_c = F.normalize(a_f - mu_a, dim=-1)
+        b_c = F.normalize(b_f - mu_b, dim=-1)
+        if a_corpus is not None and b_corpus is not None and a_corpus.shape[0] > 0:
+            ac_u = F.normalize(a_corpus.float() - a_corpus.float().mean(dim=0, keepdim=True), dim=-1)
+            bc_u = F.normalize(b_corpus.float() - b_corpus.float().mean(dim=0, keepdim=True), dim=-1)
+            # Repeat factual rows proportionally so factual subspace carries strong weight over full-rank corpus
+            w_rep = max(1, min(16, int(ac_u.shape[0] // max(1, 2 * a_c.shape[0]))))
+            a_comb = torch.cat([ac_u, a_c.repeat(w_rep, 1)], dim=0)
+            b_comb = torch.cat([bc_u, b_c.repeat(w_rep, 1)], dim=0)
+        else:
+            a_comb, b_comb = a_c, b_c
+        u, s, vt = torch.linalg.svd(a_comb, full_matrices=False)
         r = max(1, min(ridge_rank, int(s.shape[0])))
-        u_r = u[:, :r]
-        s_r = s[:r]
-        vt_r = vt[:r, :]
+        u_r, s_r, vt_r = u[:, :r], s[:r], vt[:r, :]
         inv_s = s_r / (s_r * s_r + ridge_reg)
-        w = vt_r.T @ (inv_s.unsqueeze(1) * (u_r.T @ b_c))
+        w = vt_r.T @ (inv_s.unsqueeze(1) * (u_r.T @ b_comb))
         return {
             "type": "lowrank_ridge",
             "W": w,
@@ -434,6 +457,69 @@ class PairLatentEngine:
         if self.logit_shift == 1:
             return torch.cat([raw[:, :1], raw[:, :-1]], dim=1)
         return raw
+
+    def _extract_aligned_corpus_tokens(self, texts: Sequence[str], layers_a: Sequence[int], layers_d: Sequence[int]) -> Tuple[Dict[int, Any], Dict[int, Any]]:
+        """Extract paired token-level activations across shared char end offsets (works cross-tokenizer)."""
+        import torch
+
+        buf_a: Dict[int, List[Any]] = {la: [] for la in layers_a}
+        buf_d: Dict[int, List[Any]] = {ld: [] for ld in layers_d}
+        layers_mod_a = get_layers_any(self.ar)
+        layers_mod_d = get_layers_any(self.dlm)
+
+        def _cap_all(model: Any, ids_t: Any, is_dlm: bool, target_ls: Sequence[int], mods: Any) -> Dict[int, Any]:
+            cap: Dict[int, Any] = {}
+            hooks = []
+            for li in target_ls:
+                def _mh(idx: int):
+                    def _fn(_m, _i, out):
+                        hs = out[0] if isinstance(out, tuple) else out
+                        cap[idx] = hs[0].detach().float().cpu()
+                    return _fn
+                hooks.append(mods[li].register_forward_hook(_mh(li)))
+            try:
+                with torch.no_grad():
+                    if is_dlm:
+                        self._call_dlm(ids_t)
+                    else:
+                        model(ids_t, attention_mask=torch.ones_like(ids_t))
+            finally:
+                for h in hooks:
+                    h.remove()
+            return cap
+
+        def _char_end_map(tok: Any, ids: List[int]) -> Dict[int, int]:
+            return {len(tok.decode(ids[: i + 1], skip_special_tokens=False)): i + 1 for i in range(len(ids))}
+
+        for txt in texts:
+            ids_a = self.tok_a.encode(txt, add_special_tokens=False)
+            ids_d = self.tok_d.encode(txt, add_special_tokens=False)
+            if self.spec["same_tokenizer"] and len(ids_a) == len(ids_d) and ids_a:
+                idx_list_a = list(range(1, len(ids_a) + 1))
+                idx_list_d = list(range(1, len(ids_d) + 1))
+            else:
+                end_a = _char_end_map(self.tok_a, ids_a)
+                end_d = _char_end_map(self.tok_d, ids_d)
+                shared = sorted(set(end_a) & set(end_d))
+                if not shared:
+                    continue
+                idx_list_a = [end_a[e] for e in shared]
+                idx_list_d = [end_d[e] for e in shared]
+            inp_a = torch.tensor([[self.bos_a] + ids_a], dtype=torch.long, device=self.device)
+            inp_d = torch.tensor([[self.bos_d] + ids_d], dtype=torch.long, device=self.device)
+            ha = _cap_all(self.ar, inp_a, is_dlm=False, target_ls=layers_a, mods=layers_mod_a)
+            hd = _cap_all(self.dlm, inp_d, is_dlm=True, target_ls=layers_d, mods=layers_mod_d)
+            idx_a = torch.tensor(idx_list_a, dtype=torch.long)
+            idx_d = torch.tensor(idx_list_d, dtype=torch.long)
+            for la in layers_a:
+                buf_a[la].append(ha[la][idx_a])
+            for ld in layers_d:
+                buf_d[ld].append(hd[ld][idx_d])
+
+        return (
+            {la: torch.cat(buf_a[la], dim=0).to(self.device) for la in layers_a},
+            {ld: torch.cat(buf_d[ld], dim=0).to(self.device) for ld in layers_d},
+        )
 
     def _extract_last_token_layers(self, model: Any, ids_list: List[int], is_dlm: bool, target_layers: Sequence[int]) -> Dict[int, Any]:
         import torch
@@ -577,9 +663,7 @@ class PairLatentEngine:
                 aligned = self._align_logits(raw)
                 logits_gen = aligned[:, hdr.shape[1] :, :].float().clone()
                 logits_gen[:, :, self.mask_id] = -1e9
-                for sid in self.stop_ids:
-                    if sid < logits_gen.shape[-1]:
-                        logits_gen[:, :, sid] = -1e9
+                # Do NOT suppress EOS/stop_ids here so conciseness steering can naturally shorten outputs
                 logp = F.log_softmax(logits_gen / 0.5, dim=-1)
                 probs = torch.exp(logp)
                 neg_ent = (probs * logp).sum(dim=-1)
@@ -591,7 +675,10 @@ class PairLatentEngine:
         finally:
             for h in handles:
                 h.remove()
-        return self.tok_d.decode(canvas[0], skip_special_tokens=True).strip()
+        toks = canvas[0].tolist()
+        stop_set = set(self.stop_ids)
+        cut = next((i for i, tid in enumerate(toks) if tid in stop_set), len(toks))
+        return self.tok_d.decode(toks[:cut], skip_special_tokens=True).strip()
 
 
 def run_pair_experiment(
@@ -612,24 +699,10 @@ def run_pair_experiment(
     layers_a = [la for _, la, _ in depth_pairs]
     layers_d = [ld for _, _, ld in depth_pairs]
 
-    # 1. Corpus activations (token/tokenizer-agnostic last-token extraction across prose prefixes)
-    corp = generate_alignment_corpus(n=16 if smoke_test else 90, seed=seed)["train"]
-    corp_prompts: List[str] = []
-    for txt in corp:
-        words = txt.split()
-        corp_prompts.append(" ".join(words[: max(4, len(words) // 2)]))
-        corp_prompts.append(txt)
-
-    corp_a: Dict[int, List[Any]] = {la: [] for la in layers_a}
-    corp_d: Dict[int, List[Any]] = {ld: [] for ld in layers_d}
-    for pt in corp_prompts:
-        va = eng._extract_ar_next_vec(pt, layers_a)
-        vd = eng._extract_dlm_pred_vec(pt, layers_d)
-        for _, la, ld in depth_pairs:
-            corp_a[la].append(va[la])
-            corp_d[ld].append(vd[ld])
-    corp_a_mat = {la: torch.stack(corp_a[la], dim=0).to(eng.device) for la in layers_a}
-    corp_d_mat = {ld: torch.stack(corp_d[ld], dim=0).to(eng.device) for ld in layers_d}
+    # 1. Full-rank token-level corpus activations (> 5,000 tokens, strictly > D=4096)
+    corp = generate_alignment_corpus(n=24 if smoke_test else 280, seed=seed)["train"]
+    corp_a_mat, corp_d_mat = eng._extract_aligned_corpus_tokens(corp, layers_a, layers_d)
+    n_corp_toks = int(corp_a_mat[layers_a[0]].shape[0]) if layers_a else 0
 
     # 2. Extract factual probe vectors + baselines
     probes = generate_factual_probes_40()[: (8 if smoke_test else 40)]
@@ -676,7 +749,9 @@ def run_pair_experiment(
                     b_tr = torch.stack(
                         [probe_src_d[p["id"]][ld] for p in tr_p] + [probe_dst_d[p["id"]][ld] for p in tr_p], dim=0
                     ).to(eng.device)
-                    m_spec = fit_latent_map(mtype, a_tr, b_tr, seed=seed + fobj["fold"])
+                    m_spec = fit_latent_map(
+                        mtype, a_tr, b_tr, seed=seed + fobj["fold"], a_corpus=corp_a_mat[la], b_corpus=corp_d_mat[ld]
+                    )
                 else:
                     m_spec = fit_latent_map(mtype, corp_a_mat[la], corp_d_mat[ld], seed=seed + fobj["fold"])
 
@@ -743,6 +818,8 @@ def run_pair_experiment(
             a_full if mt in ("contrastive_procrustes", "lowrank_ridge") else corp_a_mat[peak_la],
             b_full if mt in ("contrastive_procrustes", "lowrank_ridge") else corp_d_mat[peak_ld],
             seed=seed,
+            a_corpus=corp_a_mat[peak_la] if mt in ("contrastive_procrustes", "lowrank_ridge") else None,
+            b_corpus=corp_d_mat[peak_ld] if mt in ("contrastive_procrustes", "lowrank_ridge") else None,
         )
         for mt in steer_maps
     }
@@ -764,8 +841,8 @@ def run_pair_experiment(
             pos_scores, neg_scores, diffs = [], [], []
             wins = 0
             for idx_e, ep in enumerate(ev_prompts):
-                t_pos = eng._dlm_generate_steered(ep, hook_layer=peak_ld, delta_vec=v_dlm, alpha=0.45, seed=seed + idx_e * 7)
-                t_neg = eng._dlm_generate_steered(ep, hook_layer=peak_ld, delta_vec=v_dlm, alpha=-0.45, seed=seed + idx_e * 7)
+                t_pos = eng._dlm_generate_steered(ep, hook_layer=peak_ld, delta_vec=v_dlm, alpha=0.25, seed=seed + idx_e * 7, gen_len=32)
+                t_neg = eng._dlm_generate_steered(ep, hook_layer=peak_ld, delta_vec=v_dlm, alpha=-0.25, seed=seed + idx_e * 7, gen_len=32)
                 sp = score_steering_text(axis, t_pos)
                 sn = score_steering_text(axis, t_neg)
                 pos_scores.append(sp)
@@ -793,6 +870,7 @@ def run_pair_experiment(
         "n_layers_dlm": eng.n_layers_d,
         "logit_shift_dlm": eng.logit_shift,
         "mask_id_dlm": eng.mask_id,
+        "corpus_tokens": n_corp_toks,
         "n_probes": len(probes),
         "base_dlm_old_rate": round(sum(1 for r in base_res.values() if r["dst_old_ok"]) / len(probes), 4),
         "base_ar_new_rate": round(sum(1 for r in base_res.values() if r["ar_new_ok"]) / len(probes), 4),
