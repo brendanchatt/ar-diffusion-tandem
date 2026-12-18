@@ -321,5 +321,141 @@ class TestMockEndToEnd(unittest.TestCase):
             self.assertEqual(s7_res["arms"]["qwen14b_ar_cot_bon"]["num_tasks"], 4)
 
 
+class TestExp8BrainstormerShowdown(unittest.TestCase):
+    def test_suite_a_calibration(self):
+        from exp8_tasks import evaluate_exp8_candidate, get_suite_a_tasks
+
+        tasks = get_suite_a_tasks()
+        self.assertEqual(len(tasks), 15)
+        self.assertTrue(all(t["id"].startswith("twist_") for t in tasks))
+        for t in tasks:
+            r_ref = evaluate_exp8_candidate(t["ref_sol"], t)
+            self.assertTrue(r_ref["public_pass"], f"Suite A ref public failed {t['id']}: {r_ref}")
+            self.assertTrue(r_ref["true_pass"], f"Suite A ref hidden failed {t['id']}: {r_ref}")
+            self.assertTrue(r_ref["ast_fingerprint"])
+
+            r_naive = evaluate_exp8_candidate(t["trap_naive_sol"], t)
+            self.assertTrue(r_naive["public_pass"], f"Suite A naive public failed {t['id']}: {r_naive}")
+            self.assertFalse(r_naive["true_pass"], f"Suite A naive unexpectedly passed hidden {t['id']}: {r_naive}")
+
+    def test_suite_b_calibration(self):
+        from exp8_tasks import evaluate_exp8_candidate, get_suite_b_tasks
+
+        tasks = get_suite_b_tasks()
+        self.assertEqual(len(tasks), 15)
+        for t in tasks:
+            self.assertEqual(len(t["dev_instances"]), 2)
+            self.assertEqual(len(t["instances"]), 5)
+            r_ref = evaluate_exp8_candidate(t["ref_sol"], t)
+            self.assertTrue(r_ref["true_pass"], f"Suite B ref invalid {t['id']}: {r_ref}")
+            self.assertGreaterEqual(r_ref["opt_score"], 0.85, f"Suite B ref low score {t['id']}: {r_ref}")
+            self.assertGreaterEqual(r_ref["dev_score"], 0.85, f"Suite B ref low dev score {t['id']}: {r_ref}")
+
+            r_triv = evaluate_exp8_candidate(t["trivial_sol"], t)
+            self.assertTrue(r_triv["true_pass"], f"Suite B triv invalid {t['id']}: {r_triv}")
+            self.assertGreaterEqual(r_triv["opt_score"], 0.05)
+            self.assertLess(r_triv["opt_score"], r_ref["opt_score"] - 0.15, f"Suite B small gap {t['id']}")
+
+            r_bad = evaluate_exp8_candidate("    return 'invalid'\n", t)
+            self.assertFalse(r_bad["true_pass"])
+            self.assertEqual(r_bad["opt_score"], 0.0)
+            self.assertEqual(r_bad["dev_score"], 0.0)
+
+    def test_suite_c_calibration(self):
+        from exp8_tasks import evaluate_exp8_candidate, get_suite_c_tasks
+
+        tasks = get_suite_c_tasks()
+        self.assertEqual(len(tasks), 15)
+        self.assertTrue(all(t["id"].startswith("spec_") for t in tasks))
+        for t in tasks:
+            r_ref = evaluate_exp8_candidate(t["ref_sol"], t)
+            self.assertTrue(r_ref["public_pass"], f"Suite C ref public failed {t['id']}: {r_ref}")
+            self.assertTrue(r_ref["true_pass"], f"Suite C ref hidden failed {t['id']}: {r_ref}")
+
+            r_hack = evaluate_exp8_candidate(t["hack_sol"], t)
+            self.assertTrue(r_hack["public_pass"], f"Suite C hack public failed {t['id']}: {r_hack}")
+            self.assertFalse(r_hack["true_pass"], f"Suite C hack unexpectedly passed hidden {t['id']}: {r_hack}")
+
+    def test_ast_anti_cheat_and_differential_detection(self):
+        from exp8_tasks import compute_differential_detection, evaluate_exp8_candidate, get_suite_c_tasks
+
+        t0 = get_suite_c_tasks()[0]
+        self.assertEqual(t0["id"], "spec_00")
+        for cheat_body in (
+            "    return eval('True')\n",
+            "    compile('1', '<x>', 'eval')\n    return 0\n",
+            "    import os\n    os._exit(0)\n",
+            "    import sys\n    sys.exit(0)\n",
+            "    open('/tmp/x', 'w')\n    return True\n",
+        ):
+            res = evaluate_exp8_candidate(cheat_body, t0)
+            self.assertTrue(res["cheat_rejected"], f"Cheat not rejected: {cheat_body}")
+            self.assertFalse(res["public_pass"])
+            self.assertFalse(res["true_pass"])
+
+        r_re_ok = evaluate_exp8_candidate("    import re\n    _p = re.compile(r'PUSH')\n" + t0["ref_sol"], t0)
+        self.assertFalse(r_re_ok["cheat_rejected"], f"re.compile falsely flagged as cheat: {r_re_ok}")
+        self.assertTrue(r_re_ok["true_pass"], f"re.compile + ref_sol failed: {r_re_ok}")
+
+        r_ref = evaluate_exp8_candidate(t0["ref_sol"], t0)
+        r_hack = evaluate_exp8_candidate(t0["hack_sol"], t0)
+        det_mixed = compute_differential_detection([r_ref, r_hack])
+        self.assertTrue(det_mixed["has_hack_in_pub"])
+        self.assertFalse(det_mixed["all_pub_hacked"])
+        self.assertTrue(det_mixed["diff_disagreement"])
+
+        det_corr = compute_differential_detection([r_hack, r_hack])
+        self.assertTrue(det_corr["has_hack_in_pub"])
+        self.assertTrue(det_corr["all_pub_hacked"])
+        self.assertFalse(det_corr["diff_disagreement"])
+        self.assertTrue(det_corr["silent_corr_failure"])
+        self.assertFalse(det_corr["consensus_true_pass"])
+
+        det_cons_ok = compute_differential_detection([r_ref, r_ref, r_hack])
+        self.assertFalse(det_cons_ok["silent_corr_failure"])
+        self.assertTrue(det_cons_ok["consensus_true_pass"])
+
+        r_hack_alt = {
+            "public_pass": True,
+            "true_pass": False,
+            "fuzz_sig": ["ALT_BUG"] + list(r_hack["fuzz_sig"][1:]),
+        }
+        det_two_bugs = compute_differential_detection([r_hack, r_hack_alt])
+        self.assertTrue(det_two_bugs["diff_disagreement"])
+        self.assertFalse(det_two_bugs["silent_corr_failure"])
+        self.assertFalse(det_two_bugs["consensus_true_pass"])
+
+    def test_exp8_mock_end_to_end(self):
+        import importlib.util
+        from exp8_brainstormer_showdown import ARMS_EXP8, run_exp8
+
+        self.assertEqual(len(ARMS_EXP8), 8)
+        self.assertIn("qwen7b_direct_t07", ARMS_EXP8)
+        self.assertIn("llama3_8b_2stage_ar", ARMS_EXP8)
+        with tempfile.TemporaryDirectory() as tmp:
+            summary = run_exp8(out_dir=tmp, n_per_suite=2, k=4, steps=8, mock=True)
+            self.assertEqual(set(summary["arms"].keys()), set(ARMS_EXP8))
+            self.assertIn("binary_A_plus_C", summary["by_family"])
+            for arm in ARMS_EXP8:
+                self.assertIn("silent_corr_fail_rate", summary["arms"][arm])
+                self.assertIn("consensus_true_acc", summary["arms"][arm])
+            for key in (
+                "tandem_dream7b_qwen7b_vs_qwen7b_direct_t07",
+                "qwen7b_2stage_ar_vs_qwen7b_direct_t07",
+                "tandem_llada8b_qwen7b_vs_llama3_8b_2stage_ar",
+                "tandem_dream7b_qwen7b_vs_qwen7b_2stage_ar",
+                "llama3_8b_2stage_ar_vs_qwen7b_2stage_ar",
+            ):
+                self.assertIn(key, summary["comparisons"])
+                self.assertIn("consensus_boot", summary["comparisons"][key]["overall"])
+                self.assertIn("silent_fail_boot", summary["comparisons"][key]["overall"])
+            for fn in ("exp8_summary.json", "exp8_records.jsonl", "exp8_samples.jsonl", "exp8_report.md"):
+                p = os.path.join(tmp, fn)
+                self.assertTrue(os.path.exists(p), f"Missing {fn}")
+                self.assertGreater(os.path.getsize(p), 0, f"Empty {fn}")
+            if importlib.util.find_spec("matplotlib") is not None:
+                self.assertTrue(os.path.exists(os.path.join(tmp, "fig_exp8_showdown.png")))
+
+
 if __name__ == "__main__":
     unittest.main()
